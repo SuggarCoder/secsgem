@@ -216,7 +216,11 @@ impl VarType {
     /// Create a new variable of this type with a value.
     pub fn with(self, value: impl Into<Value>) -> Result<Variable> {
         let mut var = self.create(-1);
-        var.set(value)?;
+        let value = value.into();
+        // like the Python constructors, a `None` value leaves the variable empty
+        if !value.is_none() {
+            var.set(value)?;
+        }
         Ok(var)
     }
 }
@@ -635,6 +639,14 @@ impl PartialEq for Variable {
 
 impl PartialEq<Value> for Variable {
     fn eq(&self, other: &Value) -> bool {
+        // Python compares against the raw internal value (bytearray for Binary, list for numbers/booleans)
+        match (self.resolved(), other) {
+            (Variable::Binary(b), Value::Bytes(bytes)) => return b.bytes() == bytes.as_slice(),
+            (Variable::Number(n), Value::List(_)) => return &n.list_value() == other,
+            (Variable::Boolean(b), Value::List(_)) => return &Value::from(b.values().to_vec()) == other,
+            _ => {}
+        }
+
         let own = self.get();
         match (&own, other) {
             (Value::List(items), Value::List(_)) => &Value::List(items.clone()) == other,
