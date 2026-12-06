@@ -35,7 +35,8 @@ pub(crate) struct SpoolEntry {
 #[derive(Debug)]
 struct SpoolFile {
     path: PathBuf,
-    file: File,
+    /// append handle, `None` only while the file is replaced
+    file: Option<File>,
     delivered_records: usize,
 }
 
@@ -50,7 +51,7 @@ impl SpoolFile {
 
         let mut spool = Self {
             path: path.to_path_buf(),
-            file: OpenOptions::new().create(true).append(true).open(path)?,
+            file: None,
             delivered_records: 0,
         };
         spool.rewrite(&entries)?;
@@ -110,8 +111,17 @@ impl SpoolFile {
     }
 
     fn write(&mut self, data: &[u8]) -> io::Result<()> {
-        self.file.write_all(data)?;
-        self.file.sync_data()
+        if self.file.is_none() {
+            self.file = Some(
+                OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&self.path)?,
+            );
+        }
+        let file = self.file.as_mut().expect("spool file open");
+        file.write_all(data)?;
+        file.sync_data()
     }
 
     fn append(&mut self, entry: &SpoolEntry) -> io::Result<()> {
@@ -129,13 +139,12 @@ impl SpoolFile {
     }
 
     /// Replace the file with one containing only the given entries.
+    ///
+    /// The new content is written to a temporary file that replaces the spool file, so a power
+    /// loss leaves either the old or the new file. (Truncating is not possible on Windows with a
+    /// handle opened for appending.)
     fn rewrite(&mut self, entries: &VecDeque<SpoolEntry>) -> io::Result<()> {
         self.delivered_records = 0;
-        if entries.is_empty() {
-            self.file.set_len(0)?;
-            return self.file.sync_data();
-        }
-
         let mut data = Vec::new();
         for entry in entries {
             Self::encode_entry(entry, &mut data);
@@ -148,8 +157,10 @@ impl SpoolFile {
             temp.write_all(&data)?;
             temp.sync_all()?;
         }
+        // close the old file before it is replaced (required on Windows)
+        self.file = None;
         std::fs::rename(&temp_path, &self.path)?;
-        self.file = OpenOptions::new().append(true).open(&self.path)?;
+        self.file = Some(OpenOptions::new().append(true).open(&self.path)?);
         Ok(())
     }
 }
