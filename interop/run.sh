@@ -8,6 +8,12 @@
 # checkout needs the git history (actions/checkout with fetch-depth: 0).
 #
 # Requirements: cargo, git, python3 (>= 3.8) with venv. Usage: interop/run.sh
+#
+# OVEN_EQUIPMENT / OVEN_HOST replace the Rust examples by other commands, e.g. a cross compiled
+# binary run in an emulator:
+#   OVEN_EQUIPMENT="qemu-riscv64-static target/riscv64gc-unknown-linux-musl/release/examples/oven_equipment" \
+#   OVEN_HOST="qemu-riscv64-static target/riscv64gc-unknown-linux-musl/release/examples/oven_host" \
+#   interop/run.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,9 +26,12 @@ PORT2="${PORT2:-15102}"
 mkdir -p "$WORK"
 cd "$ROOT"
 
-echo "== building Rust examples"
-cargo build --quiet --example oven_equipment --example oven_host
-BIN="$ROOT/target/debug/examples"
+if [ -z "${OVEN_EQUIPMENT:-}" ] || [ -z "${OVEN_HOST:-}" ]; then
+    echo "== building Rust examples"
+    cargo build --quiet --example oven_equipment --example oven_host
+fi
+OVEN_EQUIPMENT="${OVEN_EQUIPMENT:-$ROOT/target/debug/examples/oven_equipment}"
+OVEN_HOST="${OVEN_HOST:-$ROOT/target/debug/examples/oven_host}"
 
 echo "== preparing Python secsgem ($PYTHON_REF)"
 rm -rf "$WORK/python"
@@ -42,7 +51,7 @@ printf 'T=180;t=3600' > "$WORK/recipes/BAKE_180"
 failed=0
 
 echo "== 1. Python host -> Rust equipment"
-"$BIN/oven_equipment" --port "$PORT1" --programs "$WORK/recipes" --seconds 90 \
+$OVEN_EQUIPMENT --port "$PORT1" --programs "$WORK/recipes" --seconds 90 \
     > "$WORK/rust_equipment.log" 2>&1 &
 equipment=$!
 if timeout 90 "$PY" interop/oven_host.py --port "$PORT1"; then
@@ -58,7 +67,7 @@ echo "== 2. Rust host -> Python equipment"
 (cd interop && exec "$PY" oven_equipment.py --port "$PORT2" --seconds 90) \
     > "$WORK/python_equipment.log" 2>&1 &
 equipment=$!
-if timeout 90 "$BIN/oven_host" --port "$PORT2"; then
+if timeout 90 $OVEN_HOST --port "$PORT2"; then
     echo "-- passed"
 else
     echo "-- FAILED (Python equipment log: $WORK/python_equipment.log)"

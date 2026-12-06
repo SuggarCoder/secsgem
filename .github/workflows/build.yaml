@@ -78,8 +78,51 @@ jobs:
       - name: Interoperability test with Python secsgem
         run: interop/run.sh
 
+  riscv64:
+    # static RISC-V 64 build (riscv64gc-unknown-linux-musl, see .cargo/config.toml), tested in
+    # qemu against the Python secsgem library
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: riscv64gc-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install qemu
+        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+
+      - name: Build
+        run: cargo build --release --target riscv64gc-unknown-linux-musl --examples
+
+      - name: Interoperability test in qemu
+        run: interop/run.sh
+        env:
+          OVEN_EQUIPMENT: qemu-riscv64-static target/riscv64gc-unknown-linux-musl/release/examples/oven_equipment
+          OVEN_HOST: qemu-riscv64-static target/riscv64gc-unknown-linux-musl/release/examples/oven_host
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: secsgem-examples-riscv64gc-unknown-linux-musl
+          path: |
+            target/riscv64gc-unknown-linux-musl/release/examples/oven_equipment
+            target/riscv64gc-unknown-linux-musl/release/examples/oven_host
+            target/riscv64gc-unknown-linux-musl/release/examples/gem_equipment
+            interop/measure_memory.sh
+
   release:
-    needs: [test, lint, interop]
+    needs: [test, lint, interop, riscv64]
     if: startsWith(github.ref, 'refs/tags/v')
 
     runs-on: ubuntu-latest

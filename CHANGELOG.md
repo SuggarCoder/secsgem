@@ -11,6 +11,28 @@
 * The GEM communication state now changes to "not communicating" when the connection is lost.
 * The experimental Python modules for `item*`, `sml` and `packet_data` were not ported.
 
+Additions of this fork (not in the Python library):
+
+* Primary messages are handled on a message handler thread per handler, so callbacks may block
+  without delaying replies, linktest or the T3 timers.
+* Remote commands (S2F41): the callback returns the `HCACK` (`RemoteCommandReply`, optionally with
+  `CPACK` per parameter), S2F42 is sent after the callback finished. Commands without a callback,
+  including `START` and `STOP`, are denied.
+* Collection event reports (S6F11) and alarm reports (S5F1) share one ordered send queue; queued
+  messages are kept while the host is not connected and sent in order after reconnect. Optional spool
+  file (`enable_spool`), queue limit, S6F23 (transmit / purge spooled data). `set_alarm` and
+  `clear_alarm` no longer wait for the host's reply.
+* Process programs: S7F1, S7F3, S7F5, S7F17, S7F19 on the equipment through `ProcessProgramStore`
+  (`DirectoryProcessPrograms`).
+* Date and time: S2F17 and S2F31 on the equipment (`set_time_set_callback`), S2F31 on the host.
+* Report definitions, event links and enable states, alarm enable states and equipment constant values
+  can be saved to a JSON file and restored at start (`enable_persistence`).
+* HSMS: the "connected" callbacks run before the receiver thread starts, fixing a race where an
+  early Select.req left the passive side not selected. Pending replies are cancelled on disconnect.
+* GEM: a missing reply to S1F13 / timeout restarts the communication establishment.
+* Interoperability test against the Python library (`interop/run.sh`), static RISC-V 64 build
+  (`riscv64gc-unknown-linux-musl`) in CI.
+
 The sections below describe the former Python versions.
 
 ## v0.2.0
