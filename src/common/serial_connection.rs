@@ -129,6 +129,10 @@ impl Connection for SerialConnection {
         self.shared.connected.store(true, Ordering::SeqCst);
         self.shared.stop_receiver.store(false, Ordering::SeqCst);
 
+        // notify before receiving, so the protocol is in the connected state when the first
+        // data from the remote arrives
+        call_guarded("on_connected", || self.shared.events.connected.call(&()));
+
         let shared = self.shared.clone();
         let name = format!(
             "secsgem_secsIConnection_receiver_{}@{}",
@@ -143,11 +147,16 @@ impl Connection for SerialConnection {
             }
             Err(err) => {
                 log::error!(target: "secsgem::connection", "failed to start receiver thread: {err}");
-                return;
+                call_guarded("on_disconnecting", || {
+                    self.shared.events.disconnecting.call(&())
+                });
+                self.shared.connected.store(false, Ordering::SeqCst);
+                *self.shared.port.lock().expect("port lock") = None;
+                call_guarded("on_disconnected", || {
+                    self.shared.events.disconnected.call(&())
+                });
             }
         }
-
-        call_guarded("on_connected", || self.shared.events.connected.call(&()));
     }
 
     fn disable(&self) {

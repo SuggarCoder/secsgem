@@ -3,16 +3,18 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Deref;
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
+use std::time::Duration;
 
 use super::entities::*;
+use super::spool::{SpoolEntry, SpoolQueue};
 use super::{
     CommunicationState, ControlState, ControlStateMachine, GemHandler, InitialControlState,
     OnlineControlState,
 };
 use crate::common::helpers::call_guarded;
 use crate::common::{Message, Settings};
-use crate::secs::data_items::{ACKC5, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK};
+use crate::secs::data_items::{ACKC5, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK, RSDA, RSDC};
 use crate::secs::{DataFormat, Id, StreamFunction, Value, VarType, Variable};
 use crate::{vdict, Error, Result};
 
@@ -216,6 +218,8 @@ pub struct GemEquipmentHandler {
     ec_request_callback: Mutex<Option<EquipmentConstantRequestCallback>>,
     ec_update_callback: Mutex<Option<EquipmentConstantUpdateCallback>>,
     rcmd_callbacks: Mutex<HashMap<String, RemoteCommandCallback>>,
+    spool: Mutex<SpoolQueue>,
+    spool_condition: Condvar,
 }
 
 impl fmt::Debug for GemEquipmentHandler {
@@ -301,7 +305,18 @@ impl GemEquipmentHandler {
             ec_request_callback: Mutex::new(None),
             ec_update_callback: Mutex::new(None),
             rcmd_callbacks: Mutex::new(HashMap::new()),
+            spool: Mutex::new(SpoolQueue::default()),
+            spool_condition: Condvar::new(),
         });
+
+        let weak = handler.weak.clone();
+        handler
+            .events()
+            .register("handler_communicating", move |_| {
+                if let Some(handler) = weak.upgrade() {
+                    handler.spool_condition.notify_all();
+                }
+            });
 
         register!(handler, 1, 3, on_s01f03);
         register!(handler, 1, 11, on_s01f11);
@@ -318,6 +333,7 @@ impl GemEquipmentHandler {
         register!(handler, 5, 5, on_s05f05);
         register!(handler, 5, 7, on_s05f07);
         register!(handler, 6, 15, on_s06f15);
+        register!(handler, 6, 23, on_s06f23);
 
         let weak = handler.weak.clone();
         handler
@@ -891,7 +907,10 @@ impl GemEquipmentHandler {
             .unwrap_or_default()
     }
 
-    /// Trigger collection events, sending S6F11 for the enabled ones in a background thread.
+    /// Trigger collection events, queueing S6F11 for the enabled ones.
+    ///
+    /// The report data is collected when this is called, the messages are sent in order by the
+    /// spool thread (see [`enable_spool`](Self::enable_spool)).
     pub fn trigger_collection_events(&self, ceids: Vec<Id>) {
         // check and build the events at trigger time, only sending happens in the background
         let mut functions = Vec::new();
@@ -918,24 +937,10 @@ impl GemEquipmentHandler {
             }
         }
 
-        if functions.is_empty() {
-            return;
-        }
-
-        let weak = self.weak.clone();
-        let spawned = std::thread::Builder::new()
-            .name("secsgem_gem_collectionEventSender".to_string())
-            .spawn(move || {
-                let Some(handler) = weak.upgrade() else {
-                    return;
-                };
-                for function in functions {
-                    handler.send_and_waitfor_response(&function);
-                }
-            });
-
-        if let Err(err) = spawned {
-            log::error!("failed to start collection event thread: {err}");
+        for function in functions {
+            if let Err(err) = self.queue_message(&function) {
+                log::error!("failed to queue collection event: {err}");
+            }
         }
     }
 
@@ -1173,8 +1178,7 @@ impl GemEquipmentHandler {
             1,
             vdict! {"ALCD" => alcd, "ALID" => &alarm.alid, "ALTX" => alarm.text.as_str()},
         )?;
-        self.send_and_waitfor_response(&function);
-        Ok(())
+        self.queue_message(&function)
     }
 
     /// Set an alarm, reporting it to the host if enabled and triggering its collection event.
@@ -1343,5 +1347,232 @@ impl GemEquipmentHandler {
             self.trigger_collection_events(vec![remote_command.ce_finished]);
         }
         Ok(None)
+    }
+}
+
+// ---------------------------------------------------------------- spool
+
+impl GemEquipmentHandler {
+    /// Store queued alarm reports and collection events in a file, so they survive restarts.
+    ///
+    /// Messages for the host (S5F1 alarm reports and S6F11 collection events) are always sent in
+    /// order by a single thread and stay queued until the host replied, also while the host is
+    /// not connected. With a spool file the queue is also written to disk; messages already in
+    /// the file are loaded and sent before newer ones. Returns the number of loaded messages.
+    pub fn enable_spool(&self, path: impl AsRef<std::path::Path>) -> Result<usize> {
+        let loaded = self
+            .spool
+            .lock()
+            .expect("spool lock")
+            .open_file(path.as_ref())
+            .map_err(|err| Error::Connection(format!("failed to open spool file: {err}")))?;
+        if loaded > 0 {
+            log::info!("loaded {loaded} spooled messages");
+            self.start_spool_worker();
+        }
+        Ok(loaded)
+    }
+
+    /// Stop writing queued messages to the spool file.
+    pub fn disable_spool(&self) {
+        self.spool.lock().expect("spool lock").close_file();
+    }
+
+    /// Maximum number of queued messages (default 10000), the oldest message is discarded when
+    /// the queue is full.
+    pub fn set_spool_max_entries(&self, max_entries: usize) {
+        self.spool
+            .lock()
+            .expect("spool lock")
+            .set_max_entries(max_entries);
+    }
+
+    /// Send queued messages automatically when communication was re-established (default).
+    ///
+    /// When disabled, messages queued while not communicating are held until the host requests
+    /// them with S6F23 (GEM spooling); newer messages are queued behind them.
+    pub fn set_spool_auto_transmit(&self, auto_transmit: bool) {
+        self.spool.lock().expect("spool lock").auto_transmit = auto_transmit;
+        self.spool_condition.notify_all();
+    }
+
+    /// Number of messages waiting to be sent.
+    pub fn spool_len(&self) -> usize {
+        self.spool.lock().expect("spool lock").len()
+    }
+
+    /// Discard all queued messages.
+    pub fn purge_spool(&self) {
+        self.spool.lock().expect("spool lock").purge();
+    }
+
+    /// Queue a message for the host, it is sent after all previously queued ones.
+    fn queue_message(&self, function: &StreamFunction) -> Result<()> {
+        let entry = SpoolEntry {
+            stream: function.stream(),
+            function: function.function(),
+            data: function.encode()?,
+        };
+        let communicating = self.is_communicating();
+        {
+            let mut spool = self.spool.lock().expect("spool lock");
+            if !communicating {
+                spool.active = true;
+            }
+            spool.push(entry);
+        }
+        self.start_spool_worker();
+        self.spool_condition.notify_all();
+        Ok(())
+    }
+
+    fn is_communicating(&self) -> bool {
+        self.communication_state().current() == CommunicationState::Communicating
+    }
+
+    fn start_spool_worker(&self) {
+        {
+            let mut spool = self.spool.lock().expect("spool lock");
+            if spool.worker_running {
+                return;
+            }
+            spool.worker_running = true;
+        }
+
+        let weak = self.weak.clone();
+        let spawned = std::thread::Builder::new()
+            .name(self.settings().generate_thread_name("spool"))
+            .spawn(move || Self::spool_worker(&weak));
+        if let Err(err) = spawned {
+            self.spool.lock().expect("spool lock").worker_running = false;
+            log::error!("failed to start spool thread: {err}");
+        }
+    }
+
+    fn spool_worker(weak: &Weak<GemEquipmentHandler>) {
+        loop {
+            let Some(handler) = weak.upgrade() else {
+                return;
+            };
+            if !handler.spool_send_next() {
+                let spool = handler.spool.lock().expect("spool lock");
+                // wake up regularly to notice the handler was dropped
+                let _ = handler
+                    .spool_condition
+                    .wait_timeout(spool, Duration::from_millis(500));
+            }
+        }
+    }
+
+    /// Send the next queued message. Returns false if nothing could be sent.
+    fn spool_send_next(&self) -> bool {
+        let communicating = self.is_communicating();
+        let entry = {
+            let spool = self.spool.lock().expect("spool lock");
+            if !communicating || !spool.may_send() {
+                return false;
+            }
+            spool.front().cloned()
+        };
+        let Some(entry) = entry else {
+            return false;
+        };
+
+        let function = match self.spool_entry_function(&entry) {
+            Ok(function) => function,
+            Err(err) => {
+                log::error!(
+                    "discarding queued S{}F{}: {err}",
+                    entry.stream,
+                    entry.function
+                );
+                self.spool.lock().expect("spool lock").pop_delivered();
+                return true;
+            }
+        };
+
+        match self.send_and_waitfor_response(&function) {
+            Some(reply) => {
+                self.log_spool_reply(&function, &reply);
+                self.spool.lock().expect("spool lock").pop_delivered();
+                true
+            }
+            None => {
+                // not delivered: connection lost or no reply within T3. The message stays
+                // queued and is sent again once communication was re-established.
+                if self.is_communicating() {
+                    log::warn!("no reply to S{}F{}", entry.stream, entry.function);
+                    self.communication_failure();
+                }
+                self.spool.lock().expect("spool lock").active = true;
+                false
+            }
+        }
+    }
+
+    fn spool_entry_function(&self, entry: &SpoolEntry) -> Result<StreamFunction> {
+        let def = self
+            .settings()
+            .streams_functions()
+            .function(entry.stream, entry.function)
+            .ok_or_else(|| {
+                Error::value(format!(
+                    "unknown function S{}F{}",
+                    entry.stream, entry.function
+                ))
+            })?;
+        let mut function = def.create();
+        function.decode(&entry.data)?;
+        Ok(function)
+    }
+
+    fn log_spool_reply(&self, function: &StreamFunction, reply: &Message) {
+        let (stream, reply_function) = (reply.header.stream(), reply.header.function());
+        if reply_function == 0 {
+            log::warn!(
+                "host aborted S{}F{}",
+                function.stream(),
+                function.function()
+            );
+            return;
+        }
+        let ack_field = match (stream, reply_function) {
+            (5, 2) => "ACKC5",
+            (6, 12) => "ACKC6",
+            _ => return,
+        };
+        if let Ok(decoded) = self.decode(Some(reply)) {
+            let ack = decoded.get();
+            let ack = decoded.field(ack_field).map(|v| v.get()).unwrap_or(ack);
+            if ack != 0 {
+                log::warn!(
+                    "host rejected S{}F{} with {ack_field} {ack}",
+                    function.stream(),
+                    function.function()
+                );
+            }
+        }
+    }
+
+    fn on_s06f23(&self, message: &Message) -> Result<Option<StreamFunction>> {
+        let function = self.decode(Some(message))?;
+        let rsdc = function.get();
+        let rsda = {
+            let mut spool = self.spool.lock().expect("spool lock");
+            if spool.len() == 0 {
+                RSDA::DENIED_NO_DATA
+            } else if rsdc == RSDC::PURGE {
+                log::info!("host purged {} spooled messages", spool.len());
+                spool.purge();
+                RSDA::ACK
+            } else if rsdc == RSDC::TRANSMIT {
+                spool.transmit_requested = true;
+                RSDA::ACK
+            } else {
+                RSDA::DENIED_BUSY
+            }
+        };
+        self.spool_condition.notify_all();
+        self.stream_function_with(6, 24, rsda).map(Some)
     }
 }

@@ -103,6 +103,7 @@ impl SecsIProtocol {
         self.core.events().fire("disconnected", EventData::new());
         self.dispatcher.stop();
         self.core.fail_pending_sends();
+        self.core.cancel_responses();
         self.core.receive_buffer().clear();
         self.incomplete_messages
             .lock()

@@ -290,6 +290,10 @@ impl Shared {
         self.connected.store(true, Ordering::SeqCst);
         self.stop_receiver.store(false, Ordering::SeqCst);
 
+        // notify before receiving, so the protocol is in the connected state when the first
+        // data from the remote arrives
+        call_guarded("on_connected", || self.events.connected.call(&()));
+
         let shared = self.clone();
         let name = format!(
             "secsgem_tcpConnection_receiver_{}:{}",
@@ -302,13 +306,14 @@ impl Shared {
             Ok(handle) => *self.receiver_thread.lock().expect("receiver lock") = Some(handle),
             Err(err) => {
                 log::error!(target: "secsgem::connection", "failed to start receiver thread: {err}");
+                call_guarded("on_disconnecting", || self.events.disconnecting.call(&()));
                 self.connected.store(false, Ordering::SeqCst);
                 *self.stream.lock().expect("stream lock") = None;
+                call_guarded("on_disconnected", || self.events.disconnected.call(&()));
                 return false;
             }
         }
 
-        call_guarded("on_connected", || self.events.connected.call(&()));
         true
     }
 

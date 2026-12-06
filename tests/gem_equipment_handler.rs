@@ -15,7 +15,7 @@ use secsgem::gem::{
     GemEquipmentHandler, InitialControlState, OnlineControlState, RemoteCommand,
     RemoteCommandReply, StatusVariable, StatusVariableId,
 };
-use secsgem::secs::data_items::{ACKC5, ACKC7, ALCD, ALED, CPACK, HCACK};
+use secsgem::secs::data_items::{ACKC5, ACKC7, ALCD, ALED, CPACK, HCACK, RSDA, RSDC};
 use secsgem::secs::{Id, StreamFunction, Value, VarType, Variable};
 use secsgem::{vdict, vlist};
 
@@ -2509,4 +2509,246 @@ fn remote_command_start() {
 #[test]
 fn remote_command_stop() {
     remote_command_builtin("STOP", CollectionEventId::CmdStopDone);
+}
+
+// ---------------------------------------------------------------- send queue / spool
+
+impl Fixture {
+    /// Add collection events 61..=63, each linked to a report with the clock, and enable them.
+    fn setup_ordered_events(&self) {
+        for ceid in 61..=63 {
+            self.client.add_collection_event(CollectionEvent::new(
+                ceid,
+                format!("ordered event {ceid}"),
+                vec![],
+            ));
+        }
+        let clock = Id::from(StatusVariableId::Clock);
+        assert_eq!(self.send_ce_define_report(1000, vlist![clock]).get(), 0);
+        for ceid in 61..=63 {
+            assert_eq!(self.send_ce_link_report(ceid, vlist![1000]).get(), 0);
+        }
+        assert_eq!(self.send_ce_enable_report(true, vlist![]).get(), 0);
+    }
+
+    fn trigger(&self, ceids: &[i64]) {
+        for ceid in ceids {
+            self.client.trigger_collection_events(vec![Id::from(*ceid)]);
+        }
+    }
+
+    /// Acknowledge the next n collection events, returning their CEIDs.
+    fn ack_events(&self, n: usize) -> Vec<i128> {
+        (0..n)
+            .map(|_| {
+                fld(&self.decode(&self.ack_event()), "CEID")
+                    .as_int()
+                    .unwrap()
+            })
+            .collect()
+    }
+
+    fn assert_nothing_sent(&self, stream: u8) {
+        assert!(self
+            .protocol
+            .sent
+            .expect(|m| m.header.stream() == stream, Duration::from_millis(200))
+            .is_none());
+    }
+
+    fn reconnect(&self) {
+        self.protocol.simulate_disconnect();
+        common::assert_eventually(
+            || self.client.communication_state().current() != CommunicationState::Communicating,
+            true,
+        );
+    }
+}
+
+fn temp_spool(name: &str) -> std::path::PathBuf {
+    let path =
+        std::env::temp_dir().join(format!("secsgem-test-spool-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+#[test]
+fn events_sent_in_order() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+    f.setup_ordered_events();
+
+    f.trigger(&[61, 62, 63, 61]);
+
+    // the next event is only sent when the previous one was acknowledged
+    let first = f.ack_event();
+    assert_eq!(fld(&f.decode(&first), "CEID"), 61);
+    assert_eq!(f.ack_events(3), vec![62, 63, 61]);
+    common::assert_eventually(|| f.client.spool_len(), 0);
+}
+
+#[test]
+fn events_and_alarms_share_the_queue() {
+    let f = Fixture::control_state();
+    f.setup_alarms();
+    f.establish_communication();
+    f.setup_ordered_events();
+    f.send_alarm_enable(true, 25);
+    assert_eq!(f.send_ce_link_report(100025, vlist![1000]).get(), 0);
+    assert_eq!(f.send_ce_enable_report(true, vlist![100025]).get(), 0);
+
+    f.trigger(&[61]);
+    f.client.set_alarm(25).unwrap();
+    f.trigger(&[62]);
+
+    assert_eq!(f.ack_events(1), vec![61]);
+    let alarm = f.ack_alarm();
+    assert_eq!(fld(&f.decode(&alarm), "ALID"), 25);
+    assert_eq!(f.ack_events(2), vec![100025, 62]);
+}
+
+#[test]
+fn events_queued_while_disconnected() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+    f.setup_ordered_events();
+    f.reconnect();
+
+    f.trigger(&[63, 62, 61]);
+    f.assert_nothing_sent(6);
+    assert_eq!(f.client.spool_len(), 3);
+
+    f.establish_communication();
+    assert_eq!(f.ack_events(3), vec![63, 62, 61]);
+    common::assert_eventually(|| f.client.spool_len(), 0);
+}
+
+#[test]
+fn event_resent_after_reconnect_when_not_acknowledged() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+    f.setup_ordered_events();
+
+    f.trigger(&[61, 62]);
+    // the connection drops before the host acknowledged the event
+    let lost = f.protocol.expect_stream(6).expect("S6F11");
+    assert_eq!(fld(&f.decode(&lost), "CEID"), 61);
+    f.reconnect();
+
+    f.establish_communication();
+    assert_eq!(f.ack_events(2), vec![61, 62]);
+}
+
+#[test]
+fn spool_file_survives_restart() {
+    let path = temp_spool("restart");
+    {
+        let f = Fixture::control_state();
+        assert_eq!(f.client.enable_spool(&path).unwrap(), 0);
+        f.establish_communication();
+        f.setup_ordered_events();
+        f.reconnect();
+        f.trigger(&[62, 61, 63]);
+        assert_eq!(f.client.spool_len(), 3);
+        f.client.disable();
+    }
+
+    let f = Fixture::control_state();
+    assert_eq!(f.client.enable_spool(&path).unwrap(), 3);
+    f.establish_communication();
+    assert_eq!(f.ack_events(3), vec![62, 61, 63]);
+    common::assert_eventually(|| std::fs::metadata(&path).unwrap().len(), 0);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn spool_held_until_s6f23_transmit() {
+    let f = Fixture::control_state();
+    f.client.set_spool_auto_transmit(false);
+    f.establish_communication();
+    f.setup_ordered_events();
+    f.reconnect();
+
+    f.trigger(&[61, 62]);
+    f.establish_communication();
+    // messages spooled while not communicating wait for the host's request, newer ones are
+    // queued behind them
+    f.trigger(&[63]);
+    f.assert_nothing_sent(6);
+
+    let reply = f.request(6, 23, RSDC::TRANSMIT);
+    assert_eq!(reply.get(), RSDA::ACK);
+    assert_eq!(f.ack_events(3), vec![61, 62, 63]);
+
+    let reply = f.request(6, 23, RSDC::TRANSMIT);
+    assert_eq!(reply.get(), RSDA::DENIED_NO_DATA);
+}
+
+#[test]
+fn spool_purged_with_s6f23() {
+    let f = Fixture::control_state();
+    f.client.set_spool_auto_transmit(false);
+    f.establish_communication();
+    f.setup_ordered_events();
+    f.reconnect();
+
+    f.trigger(&[61, 62]);
+    f.establish_communication();
+    let reply = f.request(6, 23, RSDC::PURGE);
+    assert_eq!(reply.get(), RSDA::ACK);
+    assert_eq!(f.client.spool_len(), 0);
+    f.assert_nothing_sent(6);
+
+    // new events are sent directly again
+    f.trigger(&[63]);
+    assert_eq!(f.ack_events(1), vec![63]);
+}
+
+#[test]
+fn spool_limit_discards_oldest() {
+    let f = Fixture::control_state();
+    f.client.set_spool_max_entries(2);
+    f.establish_communication();
+    f.setup_ordered_events();
+    f.reconnect();
+
+    f.trigger(&[61, 62, 63]);
+    assert_eq!(f.client.spool_len(), 2);
+    f.establish_communication();
+    assert_eq!(f.ack_events(2), vec![62, 63]);
+}
+
+#[test]
+fn event_without_reply_is_communication_failure() {
+    let mut common = secsgem::common::CommonSettings::default();
+    common.set_timeouts(secsgem::common::Timeouts::default().t3(0.3));
+    common.set_establish_communication_timeout(0.2);
+    let settings = MockSettings::with_common(common);
+    let protocol = settings.protocol();
+    let client = GemEquipmentHandler::with_control_state(
+        settings.clone(),
+        InitialControlState::EquipmentOffline,
+        OnlineControlState::Remote,
+    );
+    client.enable();
+    let f = Fixture {
+        settings,
+        protocol,
+        client,
+    };
+    f.establish_communication();
+    f.setup_ordered_events();
+
+    f.trigger(&[61, 62]);
+    // the host doesn't reply within T3
+    let unanswered = f.protocol.expect_stream(6).expect("S6F11");
+    assert_eq!(fld(&f.decode(&unanswered), "CEID"), 61);
+
+    // GEM communication failure: the equipment establishes communication again ...
+    let s1f13 = f.protocol.expect_stream_function(1, 13).expect("S1F13");
+    let s1f14 = f.function(1, 14, vdict! {"COMMACK" => 0, "MDLN" => vlist![]});
+    f.protocol.simulate_function(&s1f14, s1f13.header.system());
+
+    // ... and sends the event again, followed by the next one
+    assert_eq!(f.ack_events(2), vec![61, 62]);
 }

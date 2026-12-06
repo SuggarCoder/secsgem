@@ -143,6 +143,7 @@ impl MockProtocol {
 
     /// Simulate a disconnect.
     pub fn simulate_disconnect(&self) {
+        self.core.cancel_responses();
         self.events().fire("disconnected", EventData::new());
     }
 

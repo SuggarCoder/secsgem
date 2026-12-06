@@ -1,14 +1,14 @@
 //! GEM host and equipment talking to each other over HSMS on localhost.
 
 use std::net::TcpListener;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use secsgem::common::{DeviceType, Timeouts};
-use secsgem::gem::{GemEquipmentHandler, GemHostHandler};
+use secsgem::gem::{CollectionEvent, GemEquipmentHandler, GemHostHandler, StatusVariableId};
 use secsgem::hsms::{HsmsConnectMode, HsmsSettings};
 use secsgem::secs::data_items::HCACK;
-use secsgem::secs::Value;
+use secsgem::secs::{Id, Value};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -32,6 +32,7 @@ struct Pair {
 
 impl Pair {
     fn new() -> Self {
+        let _ = env_logger::builder().is_test(true).try_init();
         let port = free_port();
         let host = GemHostHandler::new(Arc::new(
             HsmsSettings::new()
@@ -109,4 +110,90 @@ fn remote_command_waits_for_execution() {
     // linktest and other requests are answered while a command executes
     let reply = pair.host.send_remote_command("STOP", Vec::new()).unwrap();
     assert_eq!(hcack(&reply), HCACK::CANT_PERFORM_NOW);
+}
+
+/// Wait until a condition is met.
+fn wait_until(timeout: Duration, condition: impl Fn() -> bool) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if condition() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    condition()
+}
+
+#[test]
+fn events_triggered_while_host_offline_are_delivered_in_order() {
+    let pair = Pair::new();
+    for ceid in 61..=63 {
+        pair.equipment.add_collection_event(CollectionEvent::new(
+            ceid,
+            format!("event {ceid}"),
+            vec![],
+        ));
+    }
+    let received: Arc<Mutex<Vec<Value>>> = Arc::default();
+    {
+        let received = received.clone();
+        pair.host
+            .events()
+            .register("collection_event_received", move |data| {
+                received
+                    .lock()
+                    .unwrap()
+                    .push(data.get("ceid").cloned().unwrap());
+            });
+    }
+    pair.start();
+
+    let clock = Value::from(&Id::from(StatusVariableId::Clock));
+    for ceid in 61..=63 {
+        pair.host
+            .subscribe_collection_event(ceid, vec![clock.clone()], None)
+            .unwrap();
+    }
+
+    pair.equipment.trigger_collection_events(vec![Id::from(61)]);
+    assert!(wait_until(TIMEOUT, || received.lock().unwrap().len() == 1));
+
+    // the host goes away, events are queued on the equipment
+    pair.host.disable();
+    assert!(wait_until(TIMEOUT, || !pair
+        .equipment
+        .is_communicating_now()));
+    for ceid in [62, 63, 62] {
+        pair.equipment
+            .trigger_collection_events(vec![Id::from(ceid)]);
+    }
+    assert_eq!(pair.equipment.spool_len(), 3);
+
+    // and are delivered in order when it comes back
+    pair.host.enable();
+    assert!(wait_until(Duration::from_secs(20), || received
+        .lock()
+        .unwrap()
+        .len()
+        == 4));
+    assert_eq!(
+        *received.lock().unwrap(),
+        vec![
+            Value::from(61),
+            Value::from(62),
+            Value::from(63),
+            Value::from(62)
+        ]
+    );
+    assert!(wait_until(TIMEOUT, || pair.equipment.spool_len() == 0));
+}
+
+trait CommunicatingNow {
+    fn is_communicating_now(&self) -> bool;
+}
+
+impl CommunicatingNow for GemEquipmentHandler {
+    fn is_communicating_now(&self) -> bool {
+        self.communication_state().current() == secsgem::gem::CommunicationState::Communicating
+    }
 }

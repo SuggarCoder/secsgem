@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::ops::Deref;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -29,6 +29,8 @@ pub struct GemHandler {
     report_id_counter: AtomicI64,
     communicating: (Mutex<()>, Condvar),
     commack: Mutex<CommackCallback>,
+    /// the protocol link is up (HSMS selected)
+    link_up: AtomicBool,
 }
 
 impl fmt::Debug for GemHandler {
@@ -60,11 +62,13 @@ impl GemHandler {
             report_id_counter: AtomicI64::new(1000),
             communicating: (Mutex::new(()), Condvar::new()),
             commack: Mutex::new(Arc::new(|| 0)),
+            link_up: AtomicBool::new(false),
         });
 
         let weak = handler.weak.clone();
         handler.events().register("communicating", move |_| {
             if let Some(handler) = weak.upgrade() {
+                handler.link_up.store(true, Ordering::SeqCst);
                 if let Err(err) = handler.communication_state.select() {
                     log::warn!("{err}");
                 }
@@ -281,8 +285,30 @@ impl GemHandler {
 
     fn on_connection_closed(&self) {
         log::info!("Connection was closed");
+        self.link_up.store(false, Ordering::SeqCst);
         if self.communication_state.current() == CommunicationState::Communicating {
             if let Err(err) = self.communication_state.communicationfail() {
+                log::warn!("{err}");
+            }
+        }
+    }
+
+    /// Handle a GEM communication failure that was detected while the link is still up (for
+    /// example no reply to a primary message within T3).
+    ///
+    /// The communication state changes to NOT COMMUNICATING and communication is established
+    /// again with S1F13.
+    pub fn communication_failure(&self) {
+        if self.communication_state.current() != CommunicationState::Communicating {
+            return;
+        }
+        log::warn!("communication failure");
+        if let Err(err) = self.communication_state.communicationfail() {
+            log::warn!("{err}");
+            return;
+        }
+        if self.link_up.load(Ordering::SeqCst) {
+            if let Err(err) = self.communication_state.select() {
                 log::warn!("{err}");
             }
         }

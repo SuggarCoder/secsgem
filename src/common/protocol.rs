@@ -115,6 +115,17 @@ impl ProtocolCore {
             .remove(&system);
     }
 
+    /// Stop waiting for all outstanding responses, used when the connection was lost.
+    ///
+    /// Requesters waiting in [`ProtocolCore::wait_response`] return `None` immediately instead
+    /// of waiting for the reply timeout.
+    pub fn cancel_responses(&self) {
+        self.response_queues
+            .lock()
+            .expect("response queue lock")
+            .clear();
+    }
+
     /// Check if somebody is waiting for a response with a system id.
     pub fn has_response_queue(&self, system: u32) -> bool {
         self.response_queues
