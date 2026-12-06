@@ -2679,6 +2679,8 @@ fn spool_held_until_s6f23_transmit() {
     let reply = f.request(6, 23, RSDC::TRANSMIT);
     assert_eq!(reply.get(), RSDA::ACK);
     assert_eq!(f.ack_events(3), vec![61, 62, 63]);
+    // the last message is removed from the queue after its reply was processed
+    common::assert_eventually(|| f.client.spool_len(), 0);
 
     let reply = f.request(6, 23, RSDC::TRANSMIT);
     assert_eq!(reply.get(), RSDA::DENIED_NO_DATA);

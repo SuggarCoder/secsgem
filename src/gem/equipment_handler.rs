@@ -1521,6 +1521,7 @@ impl GemEquipmentHandler {
             }
         };
 
+        let connection = self.connection_number();
         match self.send_and_waitfor_response(&function) {
             Some(reply) => {
                 self.log_spool_reply(&function, &reply);
@@ -1530,7 +1531,9 @@ impl GemEquipmentHandler {
             None => {
                 // not delivered: connection lost or no reply within T3. The message stays
                 // queued and is sent again once communication was re-established.
-                if self.is_communicating() {
+                // Only a missing reply on the same connection is a communication failure; if the
+                // connection was closed meanwhile, communication may already be re-established.
+                if self.connection_number() == connection && self.is_communicating() {
                     log::warn!("no reply to S{}F{}", entry.stream, entry.function);
                     self.communication_failure();
                 }

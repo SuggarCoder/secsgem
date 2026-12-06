@@ -252,10 +252,12 @@ impl HsmsProtocol {
 
         self.dispatcher.stop();
         self.core.fail_pending_sends();
-        self.core.cancel_responses();
         self.core.receive_buffer().clear();
 
+        // handlers see the disconnect before threads waiting for a reply wake up, so they don't
+        // take the missing reply for a timeout on a working connection
         self.core.events().fire("disconnected", EventData::new());
+        self.core.cancel_responses();
     }
 
     fn process_send_queue(&self) {

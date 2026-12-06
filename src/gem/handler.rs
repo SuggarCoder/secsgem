@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::ops::Deref;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -32,6 +32,8 @@ pub struct GemHandler {
     commack: Mutex<CommackCallback>,
     /// the protocol link is up (HSMS selected)
     link_up: AtomicBool,
+    /// incremented when the connection is closed, identifies the current connection
+    connection_number: AtomicU64,
 }
 
 impl fmt::Debug for GemHandler {
@@ -64,6 +66,7 @@ impl GemHandler {
             communicating: (Mutex::new(()), Condvar::new()),
             commack: Mutex::new(Arc::new(|| 0)),
             link_up: AtomicBool::new(false),
+            connection_number: AtomicU64::new(0),
         });
 
         let weak = handler.weak.clone();
@@ -287,11 +290,20 @@ impl GemHandler {
     fn on_connection_closed(&self) {
         log::info!("Connection was closed");
         self.link_up.store(false, Ordering::SeqCst);
+        self.connection_number.fetch_add(1, Ordering::SeqCst);
         if self.communication_state.current() == CommunicationState::Communicating {
             if let Err(err) = self.communication_state.communicationfail() {
                 log::warn!("{err}");
             }
         }
+    }
+
+    /// Number identifying the current connection, changes when the connection is closed.
+    ///
+    /// Used to tell a missing reply on the current connection (communication failure) from one
+    /// that was cancelled because the connection was closed meanwhile.
+    pub(crate) fn connection_number(&self) -> u64 {
+        self.connection_number.load(Ordering::SeqCst)
     }
 
     /// Handle a GEM communication failure that was detected while the link is still up (for
