@@ -197,3 +197,43 @@ impl CommunicatingNow for GemEquipmentHandler {
         self.communication_state().current() == secsgem::gem::CommunicationState::Communicating
     }
 }
+
+#[test]
+fn host_reads_process_programs_and_sets_clock() {
+    let dir = std::env::temp_dir().join(format!("secsgem-loopback-pp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("BAKE_180"), "T=180;t=3600").unwrap();
+
+    let pair = Pair::new();
+    pair.equipment
+        .set_process_program_store(Arc::new(secsgem::gem::DirectoryProcessPrograms::new(&dir)));
+    pair.start();
+
+    let list = pair.host.get_process_program_list().unwrap();
+    assert_eq!(list, Value::List(vec![Value::from("BAKE_180")]));
+
+    let (ppid, body) = pair.host.request_process_program("BAKE_180").unwrap();
+    assert_eq!(ppid, "BAKE_180");
+    assert_eq!(body, "T=180;t=3600");
+    assert!(pair.host.request_process_program("MISSING").is_err());
+
+    assert_eq!(
+        pair.host
+            .set_date_time("2031-02-03T04:05:06+00:00")
+            .unwrap(),
+        0
+    );
+    let time = pair.host.get_date_time().unwrap();
+    let time = secsgem::gem::parse_secs_time(time.as_str().unwrap()).unwrap();
+    assert!((time.timestamp() - 1_927_857_906).abs() < 5);
+    assert_eq!(pair.host.synchronize_date_time().unwrap(), 0);
+    assert!(
+        (pair.equipment.clock() - chrono::Local::now())
+            .num_seconds()
+            .abs()
+            < 5
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

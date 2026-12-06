@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
+use super::process_programs::ppbody_value;
 use super::{CommunicationState, CommunicationStateMachine};
 use crate::common::worker::Worker;
 use crate::common::{EventData, Message, Settings};
@@ -336,16 +337,30 @@ impl GemHandler {
     ) -> Result<Value> {
         let ppid = ppid.into();
         log::info!("Send process program {ppid}");
-        let function =
-            self.stream_function_with(7, 3, vdict! {"PPID" => ppid, "PPBODY" => ppbody.into()})?;
+        let function = self.stream_function_with(
+            7,
+            3,
+            vdict! {"PPID" => ppid, "PPBODY" => ppbody_value(ppbody.into())},
+        )?;
         Ok(self.request(&function)?.get())
     }
 
     /// Request a process program (S7F5). Returns PPID and PPBODY.
+    ///
+    /// Fails with [`Error::Value`](crate::Error::Value) if the remote denied the request (empty
+    /// list).
     pub fn request_process_program(&self, ppid: impl Into<Value>) -> Result<(Value, Value)> {
         let ppid = ppid.into();
         log::info!("Request process program {ppid}");
-        let response = self.request(&self.stream_function_with(7, 5, ppid)?)?;
+        let message = self
+            .send_and_waitfor_response(&self.stream_function_with(7, 5, ppid.clone())?)
+            .ok_or_else(|| crate::Error::Connection("no response".to_string()))?;
+        if message.data == [0x01, 0x00] {
+            return Err(crate::Error::value(format!(
+                "process program {ppid} not available"
+            )));
+        }
+        let response = self.decode(Some(&message))?;
         let field = |name: &str| response.field(name).map(|v| v.get()).unwrap_or(Value::None);
         Ok((field("PPID"), field("PPBODY")))
     }

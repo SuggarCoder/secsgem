@@ -1573,6 +1573,18 @@ TID:
   description: Terminal ID
   length: 1
 
+TIACK:
+  type: Binary
+  description: Date and time set acknowledge code
+  length: 1
+  values:
+    "0":
+      description: Ok
+      constant: OK
+    "1":
+      description: Error, not done
+      constant: NOT_DONE
+
 TIME:
   type: String
   description: Time of day

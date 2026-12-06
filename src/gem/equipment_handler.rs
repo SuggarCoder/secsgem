@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use super::entities::*;
+use super::process_programs::{ppbody_value, ProcessProgramStore};
 use super::spool::{SpoolEntry, SpoolQueue};
 use super::{
     CommunicationState, ControlState, ControlStateMachine, GemHandler, InitialControlState,
@@ -14,7 +15,9 @@ use super::{
 };
 use crate::common::helpers::call_guarded;
 use crate::common::{Message, Settings};
-use crate::secs::data_items::{ACKC5, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK, RSDA, RSDC};
+use crate::secs::data_items::{
+    ACKC5, ACKC7, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK, PPGNT, RSDA, RSDC, TIACK,
+};
 use crate::secs::{DataFormat, Id, StreamFunction, Value, VarType, Variable};
 use crate::{vdict, Error, Result};
 
@@ -30,7 +33,13 @@ pub type EquipmentConstantRequestCallback =
 /// Callback for an updated equipment constant value.
 pub type EquipmentConstantUpdateCallback =
     Arc<dyn Fn(&GemEquipmentHandler, &Id, &EquipmentConstant, &Value) + Send + Sync>;
-/// Callback for a remote command, receiving the parameters (name, value).
+/// Callback for S2F31 (date and time set), see
+/// [`GemEquipmentHandler::set_time_set_callback`].
+pub type TimeSetCallback =
+    Arc<dyn Fn(&GemEquipmentHandler, chrono::DateTime<chrono::Local>) -> bool + Send + Sync>;
+
+/// Callback for remote commands (S2F41), see
+/// [`GemEquipmentHandler::register_remote_command_callback`].
 pub type RemoteCommandCallback =
     Arc<dyn Fn(&GemEquipmentHandler, &[(String, Value)]) -> RemoteCommandReply + Send + Sync>;
 
@@ -220,6 +229,9 @@ pub struct GemEquipmentHandler {
     rcmd_callbacks: Mutex<HashMap<String, RemoteCommandCallback>>,
     spool: Mutex<SpoolQueue>,
     spool_condition: Condvar,
+    process_programs: Mutex<Option<Arc<dyn ProcessProgramStore>>>,
+    time_set_callback: Mutex<Option<TimeSetCallback>>,
+    clock_offset: Mutex<chrono::TimeDelta>,
 }
 
 impl fmt::Debug for GemEquipmentHandler {
@@ -307,6 +319,9 @@ impl GemEquipmentHandler {
             rcmd_callbacks: Mutex::new(HashMap::new()),
             spool: Mutex::new(SpoolQueue::default()),
             spool_condition: Condvar::new(),
+            process_programs: Mutex::new(None),
+            time_set_callback: Mutex::new(None),
+            clock_offset: Mutex::new(chrono::TimeDelta::zero()),
         });
 
         let weak = handler.weak.clone();
@@ -334,6 +349,13 @@ impl GemEquipmentHandler {
         register!(handler, 5, 7, on_s05f07);
         register!(handler, 6, 15, on_s06f15);
         register!(handler, 6, 23, on_s06f23);
+        register!(handler, 2, 17, on_s02f17);
+        register!(handler, 2, 31, on_s02f31);
+        register!(handler, 7, 1, on_s07f01);
+        register!(handler, 7, 3, on_s07f03);
+        register!(handler, 7, 5, on_s07f05);
+        register!(handler, 7, 17, on_s07f17);
+        register!(handler, 7, 19, on_s07f19);
 
         let weak = handler.weak.clone();
         handler
@@ -515,7 +537,7 @@ impl GemEquipmentHandler {
 
     /// Get the clock in the configured time format.
     pub fn get_clock(&self) -> String {
-        let now = chrono::Local::now();
+        let now = self.clock();
         match self.data().time_format {
             0 => now.format("%y%m%d%H%M%S").to_string(),
             2 => now.to_rfc3339_opts(chrono::SecondsFormat::Micros, false),
@@ -1574,5 +1596,208 @@ impl GemEquipmentHandler {
         };
         self.spool_condition.notify_all();
         self.stream_function_with(6, 24, rsda).map(Some)
+    }
+}
+
+// ---------------------------------------------------------------- clock
+
+/// Parse a SECS time string (`TIME`): 12 characters `YYMMDDhhmmss`, 16 characters
+/// `YYYYMMDDhhmmsscc` or extended ISO 8601 (`2024-05-01T12:30:00+08:00`).
+pub fn parse_secs_time(text: &str) -> Option<chrono::DateTime<chrono::Local>> {
+    use chrono::TimeZone;
+
+    let text = text.trim();
+    let naive = match text.len() {
+        12 if text.bytes().all(|b| b.is_ascii_digit()) => {
+            chrono::NaiveDateTime::parse_from_str(text, "%y%m%d%H%M%S").ok()?
+        }
+        16 if text.bytes().all(|b| b.is_ascii_digit()) => {
+            let base = chrono::NaiveDateTime::parse_from_str(&text[..14], "%Y%m%d%H%M%S").ok()?;
+            let centiseconds: i64 = text[14..].parse().ok()?;
+            base + chrono::TimeDelta::milliseconds(centiseconds * 10)
+        }
+        _ => {
+            return chrono::DateTime::parse_from_rfc3339(text)
+                .ok()
+                .map(|time| time.with_timezone(&chrono::Local));
+        }
+    };
+    chrono::Local.from_local_datetime(&naive).earliest()
+}
+
+impl GemEquipmentHandler {
+    /// Current time of the equipment clock (system time, adjusted by S2F31 if no time set
+    /// callback is registered).
+    pub fn clock(&self) -> chrono::DateTime<chrono::Local> {
+        chrono::Local::now() + *self.clock_offset.lock().expect("clock lock")
+    }
+
+    /// Register a callback for S2F31 (date and time set).
+    ///
+    /// The callback sets the system clock (or the oven controller's clock) and returns `true` if
+    /// successful. Without callback the time is kept as an offset to the system time, used for
+    /// the clock status variable and S2F18.
+    pub fn set_time_set_callback(
+        &self,
+        callback: impl Fn(&GemEquipmentHandler, chrono::DateTime<chrono::Local>) -> bool
+            + Send
+            + Sync
+            + 'static,
+    ) {
+        *self.time_set_callback.lock().expect("callback lock") = Some(Arc::new(callback));
+    }
+
+    fn on_s02f17(&self, _message: &Message) -> Result<Option<StreamFunction>> {
+        self.stream_function_with(2, 18, self.get_clock()).map(Some)
+    }
+
+    fn on_s02f31(&self, message: &Message) -> Result<Option<StreamFunction>> {
+        let function = self.decode(Some(message))?;
+        let text = function.get();
+        let text = text.as_str().unwrap_or_default().to_string();
+
+        let tiack = match parse_secs_time(&text) {
+            None => {
+                log::warn!("invalid time {text:?} in S2F31");
+                TIACK::NOT_DONE
+            }
+            Some(time) => {
+                let callback = self
+                    .time_set_callback
+                    .lock()
+                    .expect("callback lock")
+                    .clone();
+                let success = match callback {
+                    Some(callback) => {
+                        call_guarded("time set", || callback(self, time)).unwrap_or(false)
+                    }
+                    None => {
+                        *self.clock_offset.lock().expect("clock lock") =
+                            time.signed_duration_since(chrono::Local::now());
+                        true
+                    }
+                };
+                if success {
+                    log::info!("clock set to {time}");
+                    TIACK::OK
+                } else {
+                    TIACK::NOT_DONE
+                }
+            }
+        };
+        self.stream_function_with(2, 32, tiack).map(Some)
+    }
+}
+
+// ---------------------------------------------------------------- process programs
+
+impl GemEquipmentHandler {
+    /// Set the storage used to answer the host's process program requests (stream 7).
+    ///
+    /// Without storage the equipment reports no programs and denies all requests.
+    pub fn set_process_program_store(&self, store: Arc<dyn ProcessProgramStore>) {
+        *self.process_programs.lock().expect("process program lock") = Some(store);
+    }
+
+    fn process_program_store(&self) -> Option<Arc<dyn ProcessProgramStore>> {
+        self.process_programs
+            .lock()
+            .expect("process program lock")
+            .clone()
+    }
+
+    fn ppid_text(value: &Value) -> String {
+        match value {
+            Value::Str(text) => text.clone(),
+            Value::Bytes(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+            Value::Var(var) => Self::ppid_text(&var.get()),
+            other => other.to_string(),
+        }
+    }
+
+    fn on_s07f01(&self, message: &Message) -> Result<Option<StreamFunction>> {
+        let function = self.decode(Some(message))?;
+        let ppid = Self::ppid_text(&field(&function, "PPID"));
+        let length = field(&function, "LENGTH")
+            .as_int()
+            .and_then(|l| u64::try_from(l).ok())
+            .unwrap_or(0);
+        let ppgnt = match self.process_program_store() {
+            Some(store) => call_guarded("process program grant", || store.grant(&ppid, length))
+                .unwrap_or(PPGNT::BUSY),
+            None => PPGNT::WILL_NOT_ACCEPT,
+        };
+        self.stream_function_with(7, 2, ppgnt).map(Some)
+    }
+
+    fn on_s07f03(&self, message: &Message) -> Result<Option<StreamFunction>> {
+        let function = self.decode(Some(message))?;
+        let ppid = Self::ppid_text(&field(&function, "PPID"));
+        let body = function
+            .field("PPBODY")
+            .map(|body| match body.resolved() {
+                // keep binary bodies as bytes, even if they are a single byte
+                Variable::Binary(binary) => Value::Bytes(binary.bytes().to_vec()),
+                other => other.get(),
+            })
+            .unwrap_or_default();
+        let ackc7 = match self.process_program_store() {
+            Some(store) => call_guarded("process program store", || store.store(&ppid, &body))
+                .unwrap_or(ACKC7::NO_PERMISSION),
+            None => ACKC7::NO_PERMISSION,
+        };
+        if ackc7 == ACKC7::ACCEPTED {
+            log::info!("process program {ppid} received");
+        }
+        self.stream_function_with(7, 4, ackc7).map(Some)
+    }
+
+    fn on_s07f05(&self, message: &Message) -> Result<Option<StreamFunction>> {
+        let function = self.decode(Some(message))?;
+        let ppid = Self::ppid_text(&function.get());
+        let body = self
+            .process_program_store()
+            .and_then(|store| call_guarded("process program get", || store.get(&ppid)).flatten());
+
+        match body {
+            Some(body) => self
+                .stream_function_with(
+                    7,
+                    6,
+                    vdict! {"PPID" => ppid.as_str(), "PPBODY" => ppbody_value(body)},
+                )
+                .map(Some),
+            None => {
+                // denied: zero length list
+                log::info!("process program {ppid} not available");
+                let def = crate::secs::FunctionDef::from_sfdl(7, 6, "< L >")?;
+                Arc::new(def).create_with(Value::List(Vec::new())).map(Some)
+            }
+        }
+    }
+
+    fn on_s07f17(&self, message: &Message) -> Result<Option<StreamFunction>> {
+        let function = self.decode(Some(message))?;
+        let ppids: Vec<String> = function
+            .children()
+            .map(|ppid| Self::ppid_text(&ppid.get()))
+            .collect();
+        let ackc7 = match self.process_program_store() {
+            Some(store) => call_guarded("process program delete", || store.delete(&ppids))
+                .unwrap_or(ACKC7::NO_PERMISSION),
+            None => ACKC7::NO_PERMISSION,
+        };
+        self.stream_function_with(7, 18, ackc7).map(Some)
+    }
+
+    fn on_s07f19(&self, _message: &Message) -> Result<Option<StreamFunction>> {
+        let ppids: Vec<Value> = self
+            .process_program_store()
+            .and_then(|store| call_guarded("process program list", || store.list()))
+            .unwrap_or_default()
+            .into_iter()
+            .map(Value::Str)
+            .collect();
+        self.stream_function_with(7, 20, ppids).map(Some)
     }
 }

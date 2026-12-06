@@ -199,6 +199,26 @@ impl GemHostHandler {
         Ok(self.request(&self.stream_function(7, 19)?)?.get())
     }
 
+    /// Request the equipment's date and time (S2F17). Returns the TIME.
+    pub fn get_date_time(&self) -> Result<Value> {
+        log::info!("Get date and time");
+        Ok(self.request(&self.stream_function(2, 17)?)?.get())
+    }
+
+    /// Set the equipment's date and time (S2F31) to the host's current time
+    /// (`YYYYMMDDhhmmsscc`). Returns the TIACK.
+    pub fn synchronize_date_time(&self) -> Result<Value> {
+        self.set_date_time(&chrono::Local::now().format("%Y%m%d%H%M%S00").to_string())
+    }
+
+    /// Set the equipment's date and time (S2F31). Returns the TIACK.
+    pub fn set_date_time(&self, time: &str) -> Result<Value> {
+        log::info!("Set date and time {time}");
+        Ok(self
+            .request(&self.stream_function_with(2, 31, time)?)?
+            .get())
+    }
+
     /// Request the equipment to go online (S1F17). Returns the ONLACK.
     pub fn go_online(&self) -> Result<Value> {
         log::info!("Go online");

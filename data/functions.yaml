@@ -528,6 +528,30 @@ S02F30:
       "ECDEF": "",
       "UNITS": ""}]
 
+S02F31:
+  name: Date and Time Set Request
+  mnemonic: DTS
+  to_host: False
+  to_equipment: True
+  reply: True
+  reply_required: True
+  multi_block: False
+  structure: |
+    < TIME >
+  sample_data: '"160816205942"'
+
+S02F32:
+  name: Date and Time Set Acknowledge
+  mnemonic: DTA
+  to_host: True
+  to_equipment: False
+  reply: False
+  reply_required: False
+  multi_block: False
+  structure: |
+    < TIACK >
+  sample_data: "secsgem.secs.data_items.TIACK.OK"
+
 S02F33:
   name: Define Report
   mnemonic: DR

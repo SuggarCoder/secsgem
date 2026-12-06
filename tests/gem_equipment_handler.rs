@@ -2752,3 +2752,211 @@ fn event_without_reply_is_communication_failure() {
     // ... and sends the event again, followed by the next one
     assert_eq!(f.ack_events(2), vec![61, 62]);
 }
+
+// ---------------------------------------------------------------- clock / process programs
+
+impl Fixture {
+    /// Send a request and return the raw reply.
+    fn request_raw(&self, stream: u8, function: u8, value: impl Into<Value>) -> Message {
+        let system = self.protocol.get_next_system_counter();
+        self.protocol
+            .simulate_function(&self.function(stream, function, value), system);
+        self.protocol.expect_system(system).expect("response")
+    }
+
+    fn request_header_only(&self, stream: u8, function: u8) -> StreamFunction {
+        let function = self.client.stream_function(stream, function).unwrap();
+        self.send_request(&function)
+    }
+}
+
+#[test]
+fn date_time_request() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+    let reply = f.request_header_only(2, 17);
+    let text = reply.get();
+    let parsed = secsgem::gem::parse_secs_time(text.as_str().unwrap()).unwrap();
+    assert!((chrono::Local::now() - parsed).num_seconds().abs() < 5);
+}
+
+#[test]
+fn date_time_set_without_callback_adjusts_clock() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+
+    let reply = f.request(2, 31, "2030010112000000");
+    assert_eq!(reply.get(), secsgem::secs::data_items::TIACK::OK);
+    let expected = secsgem::gem::parse_secs_time("2030010112000000").unwrap();
+    assert!((f.client.clock() - expected).num_seconds().abs() < 5);
+
+    // the clock status variable and S2F18 use the adjusted clock
+    let reply = f.request_header_only(2, 17);
+    assert!(reply.get().as_str().unwrap().starts_with("20300101"));
+
+    let reply = f.request(2, 31, "not a time");
+    assert_eq!(reply.get(), secsgem::secs::data_items::TIACK::NOT_DONE);
+}
+
+#[test]
+fn date_time_set_with_callback() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let recorded = received.clone();
+    f.client.set_time_set_callback(move |_, time| {
+        recorded.lock().unwrap().push(time);
+        time.format("%Y").to_string() != "1999"
+    });
+
+    let reply = f.request(2, 31, "300102030405");
+    assert_eq!(reply.get(), secsgem::secs::data_items::TIACK::OK);
+    let reply = f.request(2, 31, "1999-01-01T00:00:00+00:00");
+    assert_eq!(reply.get(), secsgem::secs::data_items::TIACK::NOT_DONE);
+
+    let received = received.lock().unwrap();
+    assert_eq!(
+        received[0].format("%Y-%m-%d %H:%M:%S").to_string(),
+        "2030-01-02 03:04:05"
+    );
+    assert_eq!(received.len(), 2);
+    // system clock untouched when a callback is registered
+    assert!(
+        (f.client.clock() - chrono::Local::now())
+            .num_seconds()
+            .abs()
+            < 5
+    );
+}
+
+#[test]
+fn parse_secs_time_formats() {
+    use secsgem::gem::parse_secs_time;
+    let fmt = |t: &str| {
+        parse_secs_time(t)
+            .unwrap()
+            .format("%Y-%m-%d %H:%M:%S%.3f")
+            .to_string()
+    };
+    assert_eq!(fmt("240501123000"), "2024-05-01 12:30:00.000");
+    assert_eq!(fmt("2024050112300042"), "2024-05-01 12:30:00.420");
+    let iso = parse_secs_time("2024-05-01T12:30:00Z").unwrap();
+    assert_eq!(iso.timestamp(), 1714566600);
+    assert!(parse_secs_time("2024-13-01").is_none());
+    assert!(parse_secs_time("24050112300").is_none());
+}
+
+fn process_program_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("secsgem-test-pp-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn process_programs_without_store() {
+    let f = Fixture::control_state();
+    f.establish_communication();
+
+    assert_eq!(f.request_header_only(7, 19).len(), 0);
+    // denied: zero length list
+    let reply = f.request_raw(7, 5, "RECIPE1");
+    assert_eq!(reply.header.function(), 6);
+    assert_eq!(reply.data, vec![0x01, 0x00]);
+    let reply = f.request(7, 3, vdict! {"PPID" => "RECIPE1", "PPBODY" => "x"});
+    assert_eq!(reply.get(), ACKC7::NO_PERMISSION);
+    let reply = f.request(7, 17, vlist!["RECIPE1"]);
+    assert_eq!(reply.get(), ACKC7::NO_PERMISSION);
+}
+
+#[test]
+fn process_program_list_and_request() {
+    let dir = process_program_dir("read");
+    std::fs::write(dir.join("BAKE_180"), "T=180;t=3600").unwrap();
+    std::fs::write(dir.join("BAKE_220"), "T=220;t=1800").unwrap();
+    std::fs::write(dir.join("BINARY"), [0u8, 1, 255]).unwrap();
+
+    let f = Fixture::control_state();
+    f.client
+        .set_process_program_store(Arc::new(secsgem::gem::DirectoryProcessPrograms::new(&dir)));
+    f.establish_communication();
+
+    // S7F19 current EPPD
+    let reply = f.request_header_only(7, 19);
+    let ppids: Vec<Value> = reply.children().map(|v| v.get()).collect();
+    assert_eq!(
+        ppids,
+        vec![
+            Value::from("BAKE_180"),
+            Value::from("BAKE_220"),
+            Value::from("BINARY")
+        ]
+    );
+
+    // S7F5 process program request
+    let reply = f.request(7, 5, "BAKE_220");
+    assert_eq!(fld(&reply, "PPID"), "BAKE_220");
+    assert_eq!(fld(&reply, "PPBODY"), "T=220;t=1800");
+
+    let reply = f.request(7, 5, "BINARY");
+    assert_eq!(
+        reply.field("PPBODY").unwrap().get(),
+        Value::Bytes(vec![0, 1, 255])
+    );
+
+    // unknown program: empty list
+    let reply = f.request_raw(7, 5, "MISSING");
+    assert_eq!(reply.data, vec![0x01, 0x00]);
+
+    // read only: host can't store or delete
+    let reply = f.request(7, 3, vdict! {"PPID" => "NEW", "PPBODY" => "x"});
+    assert_eq!(reply.get(), ACKC7::NO_PERMISSION);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn process_program_send_and_delete() {
+    let dir = process_program_dir("write");
+    let f = Fixture::control_state();
+    f.client.set_process_program_store(Arc::new(
+        secsgem::gem::DirectoryProcessPrograms::new(&dir).writable(true),
+    ));
+    f.establish_communication();
+
+    // S7F1 load inquire
+    let reply = f.request(7, 1, vdict! {"PPID" => "BAKE_200", "LENGTH" => 12});
+    assert_eq!(reply.get(), secsgem::secs::data_items::PPGNT::OK);
+    let reply = f.request(7, 1, vdict! {"PPID" => "../escape", "LENGTH" => 12});
+    assert_eq!(reply.get(), secsgem::secs::data_items::PPGNT::INVALID_PPID);
+
+    // S7F3 send
+    let reply = f.request(
+        7,
+        3,
+        vdict! {"PPID" => "BAKE_200", "PPBODY" => "T=200;t=600"},
+    );
+    assert_eq!(reply.get(), ACKC7::ACCEPTED);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("BAKE_200")).unwrap(),
+        "T=200;t=600"
+    );
+
+    let reply = f.request(
+        7,
+        3,
+        vdict! {"PPID" => "BIN", "PPBODY" => Value::Bytes(vec![7])},
+    );
+    assert_eq!(reply.get(), ACKC7::ACCEPTED);
+    assert_eq!(std::fs::read(dir.join("BIN")).unwrap(), vec![7]);
+
+    // S7F17 delete
+    let reply = f.request(7, 17, vlist!["MISSING"]);
+    assert_eq!(reply.get(), ACKC7::PPID_NOT_FOUND);
+    let reply = f.request(7, 17, vlist!["BAKE_200"]);
+    assert_eq!(reply.get(), ACKC7::ACCEPTED);
+    assert!(!dir.join("BAKE_200").exists());
+    let reply = f.request(7, 17, vlist![]);
+    assert_eq!(reply.get(), ACKC7::ACCEPTED);
+    assert_eq!(f.request_header_only(7, 19).len(), 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
