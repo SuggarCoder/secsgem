@@ -1,68 +1,146 @@
 # secsgem
-Simple Python SECS/GEM implementation
 
-This module is still work in progress. I'd love to get your input, your use case, whether you are experienced in SECS or not.
+Simple Rust SECS/GEM implementation.
 
-[![Test Coverage](https://api.codeclimate.com/v1/badges/223821436f063223b9da/test_coverage)](https://codeclimate.com/github/bparzella/secsgem/test_coverage)
-[![Maintainability](https://api.codeclimate.com/v1/badges/223821436f063223b9da/maintainability)](https://codeclimate.com/github/bparzella/secsgem/maintainability)
+This library is still a work in progress. I'd love to hear about your use case, whether you are experienced in SECS or not.
+
 [![Tests](https://github.com/bparzella/secsgem/actions/workflows/build.yaml/badge.svg)](https://github.com/bparzella/secsgem/actions/workflows/build.yaml)
-[![Image](https://readthedocs.org/projects/secsgem/badge/)](http://secsgem.readthedocs.org/en/latest/)
 
+> The library was originally written in Python. Version 0.3.0 is a port to Rust that keeps the
+> structure of the Python package: the modules `common`, `hsms`, `secsi`, `secsitcp`, `secs` and
+> `gem` correspond to the Python subpackages.
+
+## Features
+
+* **SECS-II** (SEMI E5) message layer: variables (`L`, `B`, `BOOLEAN`, `A`, `J`, `I1`-`I8`, `U1`-`U8`, `F4`, `F8`),
+  data items and streams/functions generated from `data/data_items.yaml` and `data/functions.yaml`, SFDL parser
+* **HSMS** (SEMI E37) over TCP/IP, active and passive
+* **SECS-I** (SEMI E4) over a serial port (`serial` feature, enabled by default) and over TCP/IP
+* **GEM** (SEMI E30) host and equipment handlers: communication and control state models, status variables,
+  data values, equipment constants, collection events and reports, alarms, remote commands, clock
 
 ## Installation
-To install the latest official release (0.3.0, 2024-09-14, https://pypi.python.org/pypi/secsgem):
 
-```bash
-$ pip install secsgem
+Add the crate to your `Cargo.toml`:
+
+```toml
+[dependencies]
+secsgem = { git = "https://github.com/bparzella/secsgem" }
 ```
 
-To install the current development code (might be instable):
+To build without serial port support, disable the default features:
 
-```bash
-$ pip install git+git://github.com/bparzella/secsgem
+```toml
+secsgem = { git = "https://github.com/bparzella/secsgem", default-features = false }
 ```
+
+The minimum supported Rust version is 1.85.
 
 ## Sample
 
-```python
-import logging
-import code
+```rust,no_run
+use std::sync::Arc;
+use std::time::Duration;
 
-import secsgem.common
-import secsgem.gem
-import secsgem.hsms
+use secsgem::common::DeviceType;
+use secsgem::gem::GemHostHandler;
+use secsgem::hsms::{HsmsConnectMode, HsmsSettings};
 
-from communication_log_file_handler import CommunicationLogFileHandler
+fn main() -> secsgem::Result<()> {
+    env_logger::init();
 
-class SampleHost(secsgem.gem.GemHostHandler):
-    def __init__(self, settings: secsgem.common.Settings):
-        super().__init__(settings)
+    let settings = HsmsSettings::new()
+        .with_address("127.0.0.1")
+        .with_port(5000)
+        .with_connect_mode(HsmsConnectMode::Passive)
+        .with_device_type(DeviceType::Host);
 
-        self.MDLN = "gemhost"
-        self.SOFTREV = "1.0.0"
+    let host = GemHostHandler::new(Arc::new(settings));
+    host.set_mdln("gemhost");
+    host.set_softrev("1.0.0");
 
-commLogFileHandler = CommunicationLogFileHandler("log", "h")
-commLogFileHandler.setFormatter(logging.Formatter("%(asctime)s: %(message)s"))
-logging.getLogger("communication").addHandler(commLogFileHandler)
-logging.getLogger("communication").propagate = False
+    host.events().register("collection_event_received", |data| {
+        println!("collection event {:?}: {:?}", data.get("ceid"), data.get("values"));
+    });
 
-logging.basicConfig(format='%(asctime)s %(name)s.%(funcName)s: %(message)s', level=logging.DEBUG)
+    host.enable();
 
-settings = secsgem.hsms.HsmsSettings(
-    address="127.0.0.1",
-    port=5000,
-    connect_mode=secsgem.hsms.HsmsConnectMode.PASSIVE,
-    device_type=secsgem.common.DeviceType.HOST
-)
+    if host.waitfor_communicating(Some(Duration::from_secs(30))) {
+        println!("{}", host.list_svs(Vec::<secsgem::secs::Value>::new())?);
+    }
 
-h = SampleHost(settings)
-h.enable()
-
-code.interact("host object is available as variable 'h'", local=locals())
-
-h.disable()
+    host.disable();
+    Ok(())
+}
 ```
+
+More complete samples are in [`examples/`](examples):
+
+```bash
+cargo run --example gem_host
+```
+
+```bash
+cargo run --example gem_equipment
+```
+
+### Equipment
+
+```rust,no_run
+use std::sync::Arc;
+
+use secsgem::common::DeviceType;
+use secsgem::gem::{GemEquipmentHandler, StatusVariable};
+use secsgem::hsms::{HsmsConnectMode, HsmsSettings};
+use secsgem::secs::VarType;
+
+let settings = HsmsSettings::new()
+    .with_connect_mode(HsmsConnectMode::Active)
+    .with_device_type(DeviceType::Equipment);
+
+let equipment = GemEquipmentHandler::new(Arc::new(settings));
+equipment.add_status_variable(StatusVariable::new(10, "Temperature", "degC", VarType::U4, true));
+equipment.set_status_variable_callback(|_, _svid, sv| sv.value_type.with(42));
+equipment.register_remote_command_callback("START", |_, params| println!("START {params:?}"));
+equipment.enable();
+```
+
+### Working with SECS-II data
+
+```rust
+use secsgem::secs::functions::SecsS01F03;
+use secsgem::secs::data_items::MDLN;
+use secsgem::vlist;
+
+let mdln = MDLN::with("secsgem").unwrap();
+assert_eq!(mdln.to_string(), "<A \"secsgem\">");
+
+let s1f3 = SecsS01F03::with(vlist![1, "SV2"]).unwrap();
+let encoded = s1f3.encode().unwrap();
+assert_eq!(encoded[0], 0x01); // list header
+```
+
+## Logging
+
+The library logs through the [`log`](https://crates.io/crates/log) crate. Useful targets:
+
+* `secsgem::communication` - decoded messages sent and received
+* `secsgem::bytestream` - raw bytes sent and received
+* `secsgem::connection`, `secsgem::state_machine` - connection handling and state changes
+
+## Development
+
+```bash
+cargo test
+```
+
+```bash
+cargo clippy --all-targets
+```
+
+The data item and stream/function definitions are maintained in `data/*.yaml`; the Rust code for them is
+generated by `build.rs` at compile time.
 
 ## Contribute
 
-This project is still at its beginning. If you can offer suggestions, additional information or help please contact me.
+If you can offer suggestions, additional information or help please contact me.

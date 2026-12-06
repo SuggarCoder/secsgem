@@ -39,3 +39,7 @@ pub mod secsi;
 pub mod secsitcp;
 
 pub use error::{Error, Result};
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;

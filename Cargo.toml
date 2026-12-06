@@ -2,7 +2,7 @@
 name = "secsgem"
 version = "0.3.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.85"
 description = "SECS/GEM implementation (HSMS, SECS-I, SECS-II, GEM)"
 readme = "README.md"
 authors = ["Benjamin Parzella <bparzella@gmail.com>"]

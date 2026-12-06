@@ -97,19 +97,23 @@ impl CommonSettings {
         self.establish_communication_timeout.store(value.to_bits(), Ordering::SeqCst);
     }
 
-    pub(crate) fn set_timeouts(&mut self, value: Timeouts) {
+    /// Change the communication timeouts.
+    pub fn set_timeouts(&mut self, value: Timeouts) {
         self.timeouts = value;
     }
 
-    pub(crate) fn set_device_type(&mut self, value: DeviceType) {
+    /// Change the device type.
+    pub fn set_device_type(&mut self, value: DeviceType) {
         self.device_type = value;
     }
 
-    pub(crate) fn set_streams_functions(&mut self, value: Arc<StreamsFunctions>) {
+    /// Change the streams/functions container.
+    pub fn set_streams_functions(&mut self, value: Arc<StreamsFunctions>) {
         self.streams_functions = value;
     }
 
-    pub(crate) fn set_device_id(&mut self, value: u16) {
+    /// Change the device id.
+    pub fn set_device_id(&mut self, value: u16) {
         self.device_id = value;
     }
 }
