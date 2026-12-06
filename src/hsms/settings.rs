@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use super::HsmsProtocol;
 use crate::common::settings::impl_common_settings_builder;
-use crate::common::{CommonSettings, Connection, Protocol, Settings, TcpConnection, TcpEndpoint, TcpMode};
+use crate::common::{
+    CommonSettings, Connection, Protocol, Settings, TcpConnection, TcpEndpoint, TcpMode,
+};
 
 /// HSMS connect mode (active or passive).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -99,7 +101,10 @@ impl HsmsSettings {
     }
 
     /// Use a custom connection instead of the TCP connection.
-    pub fn with_connection_factory(mut self, factory: impl Fn() -> Arc<dyn Connection> + Send + Sync + 'static) -> Self {
+    pub fn with_connection_factory(
+        mut self,
+        factory: impl Fn() -> Arc<dyn Connection> + Send + Sync + 'static,
+    ) -> Self {
         self.connection_factory = Some(Arc::new(factory));
         self
     }

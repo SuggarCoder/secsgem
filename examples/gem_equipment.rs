@@ -32,8 +32,20 @@ fn main() {
     let ec1 = Arc::new(Mutex::new(Value::from(321)));
     let ec2 = Arc::new(Mutex::new(Value::from("sample ec")));
 
-    equipment.add_status_variable(StatusVariable::new(10, "sample1, numeric SVID, U4", "meters", VarType::U4, true));
-    equipment.add_status_variable(StatusVariable::new("SV2", "sample2, text SVID, String", "chars", VarType::String, true));
+    equipment.add_status_variable(StatusVariable::new(
+        10,
+        "sample1, numeric SVID, U4",
+        "meters",
+        VarType::U4,
+        true,
+    ));
+    equipment.add_status_variable(StatusVariable::new(
+        "SV2",
+        "sample2, text SVID, String",
+        "chars",
+        VarType::String,
+        true,
+    ));
     equipment.add_equipment_constant(EquipmentConstant::new(
         20,
         "sample1, numeric ECID, U4",
@@ -54,7 +66,14 @@ fn main() {
         VarType::String,
         true,
     ));
-    equipment.add_alarm(Alarm::new(100, "sample alarm", "sample alarm text", ALCD::PERSONAL_SAFETY, 1, 1));
+    equipment.add_alarm(Alarm::new(
+        100,
+        "sample alarm",
+        "sample alarm text",
+        ALCD::PERSONAL_SAFETY,
+        1,
+        1,
+    ));
 
     {
         let (sv1, sv2) = (sv1.clone(), sv2.clone());
@@ -104,7 +123,10 @@ fn main() {
 
         let result = match parts.as_slice() {
             ["sv1", value] => {
-                *sv1.lock().unwrap() = value.parse::<i64>().map(Value::from).unwrap_or(Value::from(0));
+                *sv1.lock().unwrap() = value
+                    .parse::<i64>()
+                    .map(Value::from)
+                    .unwrap_or(Value::from(0));
                 Ok(())
             }
             ["alarm", "set"] => equipment.set_alarm(100),
@@ -122,7 +144,10 @@ fn main() {
         };
 
         match result {
-            Ok(()) => println!("control state: {}", equipment.control_state().current_name()),
+            Ok(()) => println!(
+                "control state: {}",
+                equipment.control_state().current_name()
+            ),
             Err(err) => println!("error: {err}"),
         }
     }

@@ -96,7 +96,12 @@ impl FunctionDef {
     }
 
     /// Create a new function definition with a structure in SFDL, using custom data items.
-    pub fn from_sfdl_with(stream: u8, function: u8, structure: &str, data_items: &DataItems) -> Result<Self> {
+    pub fn from_sfdl_with(
+        stream: u8,
+        function: u8,
+        structure: &str,
+        data_items: &DataItems,
+    ) -> Result<Self> {
         let format = sfdl::parse(structure, data_items)?;
         Ok(Self::new(stream, function, Some(format)))
     }
@@ -104,8 +109,12 @@ impl FunctionDef {
     /// Create the definition from the generated raw definition.
     pub fn from_raw(raw: &RawFunctionDef) -> Self {
         let data_format = raw.structure.map(|structure| {
-            sfdl::parse(structure, DataItems::predefined())
-                .unwrap_or_else(|err| panic!("invalid structure for S{}F{}: {err}", raw.stream, raw.function))
+            sfdl::parse(structure, DataItems::predefined()).unwrap_or_else(|err| {
+                panic!(
+                    "invalid structure for S{}F{}: {err}",
+                    raw.stream, raw.function
+                )
+            })
         });
 
         Self {
@@ -276,7 +285,9 @@ impl StreamFunction {
 
     /// Set a named field of the data.
     pub fn set_field(&mut self, name: &str, value: impl Into<Value>) -> Result<()> {
-        self.field_mut(name).ok_or_else(|| Error::key(name.to_string()))?.set(value)
+        self.field_mut(name)
+            .ok_or_else(|| Error::key(name.to_string()))?
+            .set(value)
     }
 
     /// Get a child of the data by index.
@@ -423,9 +434,11 @@ impl StreamsFunctions {
 
     /// Decode the data of a message to a function object.
     pub fn decode(&self, stream: u8, function: u8, data: &[u8]) -> Result<StreamFunction> {
-        let def = self
-            .function(stream, function)
-            .ok_or_else(|| Error::value(format!("Decoding failed, invalid message S{stream}F{function}")))?;
+        let def = self.function(stream, function).ok_or_else(|| {
+            Error::value(format!(
+                "Decoding failed, invalid message S{stream}F{function}"
+            ))
+        })?;
 
         let mut result = StreamFunction::new(def);
         result.decode(data)?;
@@ -433,9 +446,16 @@ impl StreamsFunctions {
     }
 
     /// Decode a message to a function object.
-    pub fn decode_message(&self, message: Option<&crate::common::Message>) -> Result<StreamFunction> {
+    pub fn decode_message(
+        &self,
+        message: Option<&crate::common::Message>,
+    ) -> Result<StreamFunction> {
         let message = message.ok_or_else(|| Error::value("Decoding failed, missing message"))?;
-        self.decode(message.header.stream(), message.header.function(), &message.data)
+        self.decode(
+            message.header.stream(),
+            message.header.function(),
+            &message.data,
+        )
     }
 
     /// Add or replace a function definition.

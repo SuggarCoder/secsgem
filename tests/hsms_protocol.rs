@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use common::MockHsmsConnection;
 use secsgem::common::{Connection, Protocol, Timeouts};
-use secsgem::hsms::{HsmsBlock, HsmsConnectMode, HsmsHeader, HsmsMessage, HsmsProtocol, HsmsSettings};
+use secsgem::hsms::{
+    HsmsBlock, HsmsConnectMode, HsmsHeader, HsmsMessage, HsmsProtocol, HsmsSettings,
+};
 use secsgem::secs::StreamFunction;
 
 /// Test fixture (Python setUp/tearDown).
@@ -26,7 +28,11 @@ impl Fixture {
         Self::build(connect_mode, timeouts, None)
     }
 
-    fn build(connect_mode: HsmsConnectMode, timeouts: Timeouts, linktest_timeout: Option<f64>) -> Self {
+    fn build(
+        connect_mode: HsmsConnectMode,
+        timeouts: Timeouts,
+        linktest_timeout: Option<f64>,
+    ) -> Self {
         let connection = MockHsmsConnection::new();
         let factory_connection = connection.clone();
         let settings = HsmsSettings::new()
@@ -44,7 +50,9 @@ impl Fixture {
     }
 
     fn expect_block(&self, predicate: impl Fn(&HsmsBlock) -> bool) -> HsmsBlock {
-        self.connection.expect_block(predicate).expect("expected block not sent")
+        self.connection
+            .expect_block(predicate)
+            .expect("expected block not sent")
     }
 
     fn expect_s_type(&self, s_type: u8) -> HsmsBlock {
@@ -56,7 +64,8 @@ impl Fixture {
     }
 
     fn simulate(&self, header: HsmsHeader) {
-        self.connection.simulate_message(HsmsMessage::new(header, Vec::new()));
+        self.connection
+            .simulate_message(HsmsMessage::new(header, Vec::new()));
     }
 
     /// Simulate connect and (for active mode) wait for the automatic select request.
@@ -68,7 +77,12 @@ impl Fixture {
     }
 
     fn function(&self, stream: u8, function: u8) -> StreamFunction {
-        self.client.settings().streams_functions().function(stream, function).unwrap().create()
+        self.client
+            .settings()
+            .streams_functions()
+            .function(stream, function)
+            .unwrap()
+            .create()
     }
 }
 
@@ -233,9 +247,19 @@ fn passive_repr() {
 // TestHsmsProtocolActive
 // ---------------------------------------------------------------------------------------------
 
-fn generate_stream_function_packet(system_id: u32, function: &StreamFunction, device_id: u16) -> HsmsMessage {
+fn generate_stream_function_packet(
+    system_id: u32,
+    function: &StreamFunction,
+    device_id: u16,
+) -> HsmsMessage {
     HsmsMessage::new(
-        HsmsHeader::stream_function(system_id, function.stream(), function.function(), true, device_id),
+        HsmsHeader::stream_function(
+            system_id,
+            function.stream(),
+            function.function(),
+            true,
+            device_id,
+        ),
         function.encode().unwrap(),
     )
 }
@@ -261,7 +285,10 @@ fn active_select_send_error() {
     assert!(f
         .connection
         .blocks
-        .expect(|b| b.header.s_type.value() == 0x01, Duration::from_millis(300))
+        .expect(
+            |b| b.header.s_type.value() == 0x01,
+            Duration::from_millis(300)
+        )
         .is_none());
 }
 
@@ -375,7 +402,8 @@ fn active_secs_packet_without_secs_decode() {
 
     let system_id = f.client.get_next_system_counter();
     let s1f1 = f.function(1, 1);
-    f.connection.simulate_message(generate_stream_function_packet(system_id, &s1f1, 0));
+    f.connection
+        .simulate_message(generate_stream_function_packet(system_id, &s1f1, 0));
 
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
     while received.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
@@ -394,7 +422,10 @@ fn active_packet_sending_failed() {
 
     f.connection.fail_next_send();
 
-    assert!(f.client.send_and_waitfor_response(&f.function(1, 1)).is_none());
+    assert!(f
+        .client
+        .send_and_waitfor_response(&f.function(1, 1))
+        .is_none());
 }
 
 #[test]
@@ -432,7 +463,10 @@ fn active_packet_sending_timeout() {
     let f = Fixture::with_timeouts(HsmsConnectMode::Active, Timeouts::default().t3(0.1));
     f.connection.simulate_connect();
 
-    assert!(f.client.send_and_waitfor_response(&f.function(1, 1)).is_none());
+    assert!(f
+        .client
+        .send_and_waitfor_response(&f.function(1, 1))
+        .is_none());
 }
 
 #[test]

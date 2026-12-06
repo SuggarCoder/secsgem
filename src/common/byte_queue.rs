@@ -38,12 +38,22 @@ impl ByteQueue {
 
     /// Get up to `size` bytes from the beginning of the queue without removing them.
     pub fn peek(&self, size: usize) -> Vec<u8> {
-        self.buffer.lock().expect("byte queue lock").iter().take(size).copied().collect()
+        self.buffer
+            .lock()
+            .expect("byte queue lock")
+            .iter()
+            .take(size)
+            .copied()
+            .collect()
     }
 
     /// Get a single byte at a position without removing it.
     pub fn peek_byte(&self, position: usize) -> Option<u8> {
-        self.buffer.lock().expect("byte queue lock").get(position).copied()
+        self.buffer
+            .lock()
+            .expect("byte queue lock")
+            .get(position)
+            .copied()
     }
 
     /// Remove all bytes.
@@ -76,7 +86,11 @@ impl ByteQueue {
                     if now >= deadline {
                         return None;
                     }
-                    buffer = self.condition.wait_timeout(buffer, deadline - now).expect("byte queue lock").0;
+                    buffer = self
+                        .condition
+                        .wait_timeout(buffer, deadline - now)
+                        .expect("byte queue lock")
+                        .0;
                 }
             }
         }
@@ -122,6 +136,9 @@ mod tests {
         assert_eq!(queue.wait_for(2, true, None), Some(vec![1, 2]));
         assert_eq!(queue.wait_for_byte(false, None), Some(1));
         handle.join().unwrap();
-        assert_eq!(queue.wait_for(5, false, Some(Duration::from_millis(10))), None);
+        assert_eq!(
+            queue.wait_for(5, false, Some(Duration::from_millis(10))),
+            None
+        );
     }
 }

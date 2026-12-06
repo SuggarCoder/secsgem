@@ -5,11 +5,13 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
-use super::{ConnectionState, ConnectionStateMachine, HsmsBlock, HsmsHeader, HsmsSType, HsmsSettings};
+use super::{
+    ConnectionState, ConnectionStateMachine, HsmsBlock, HsmsHeader, HsmsSType, HsmsSettings,
+};
 use crate::common::protocol::wait_for_data;
 use crate::common::{
-    Connection, EventData, Header, Message, Protocol, ProtocolCore, ProtocolDispatcher, Settings, Timer,
-    COMMUNICATION_LOG,
+    Connection, EventData, Header, Message, Protocol, ProtocolCore, ProtocolDispatcher, Settings,
+    Timer, COMMUNICATION_LOG,
 };
 use crate::secs::StreamFunction;
 
@@ -78,23 +80,32 @@ impl HsmsProtocol {
         });
 
         let weak = protocol.weak.clone();
-        protocol.connection_state.on_enter(ConnectionState::Connected, move |_| {
-            if let Some(protocol) = weak.upgrade() {
-                protocol.on_state_connect();
-            }
-        });
+        protocol
+            .connection_state
+            .on_enter(ConnectionState::Connected, move |_| {
+                if let Some(protocol) = weak.upgrade() {
+                    protocol.on_state_connect();
+                }
+            });
         let weak = protocol.weak.clone();
-        protocol.connection_state.on_leave(ConnectionState::Connected, move |_| {
-            if let Some(protocol) = weak.upgrade() {
-                protocol.on_state_disconnect();
-            }
-        });
+        protocol
+            .connection_state
+            .on_leave(ConnectionState::Connected, move |_| {
+                if let Some(protocol) = weak.upgrade() {
+                    protocol.on_state_disconnect();
+                }
+            });
         let weak = protocol.weak.clone();
-        protocol.connection_state.on_enter(ConnectionState::ConnectedSelected, move |_| {
-            if let Some(protocol) = weak.upgrade() {
-                protocol.core.events().fire("communicating", EventData::new());
-            }
-        });
+        protocol
+            .connection_state
+            .on_enter(ConnectionState::ConnectedSelected, move |_| {
+                if let Some(protocol) = weak.upgrade() {
+                    protocol
+                        .core
+                        .events()
+                        .fire("communicating", EventData::new());
+                }
+            });
 
         protocol
     }
@@ -161,12 +172,20 @@ impl HsmsProtocol {
         let timer = Timer::start_secs(timeout, "secsgem_hsmsProtocol_linktestTimer", move || {
             if let Some(protocol) = weak.upgrade() {
                 protocol.send_linktest_req();
-                if protocol.connection_state.is_active(ConnectionState::Connected) {
+                if protocol
+                    .connection_state
+                    .is_active(ConnectionState::Connected)
+                {
                     protocol.start_linktest_timer();
                 }
             }
         });
-        if let Some(old) = self.linktest_timer.lock().expect("linktest lock").replace(timer) {
+        if let Some(old) = self
+            .linktest_timer
+            .lock()
+            .expect("linktest lock")
+            .replace(timer)
+        {
             old.cancel();
         }
     }
@@ -212,7 +231,8 @@ impl HsmsProtocol {
             },
             move |block| {
                 if let Some(protocol) = dispatcher.upgrade() {
-                    protocol.on_message_received(Message::new(Header::Hsms(block.header), block.data));
+                    protocol
+                        .on_message_received(Message::new(Header::Hsms(block.header), block.data));
                 }
             },
         );
@@ -257,7 +277,13 @@ impl HsmsProtocol {
             let Some(length_data) = wait_for_data(buffer, &self.dispatcher, 4, true) else {
                 return;
             };
-            let length = u32::from_be_bytes([length_data[0], length_data[1], length_data[2], length_data[3]]) as usize + 4;
+            let length = u32::from_be_bytes([
+                length_data[0],
+                length_data[1],
+                length_data[2],
+                length_data[3],
+            ]) as usize
+                + 4;
 
             let Some(data) = wait_for_data(buffer, &self.dispatcher, length, false) else {
                 return;
@@ -335,7 +361,11 @@ impl HsmsProtocol {
             return;
         }
 
-        match self.settings.streams_functions().decode_message(Some(&message)) {
+        match self
+            .settings
+            .streams_functions()
+            .decode_message(Some(&message))
+        {
             Ok(function) => log::info!(target: COMMUNICATION_LOG, "< {message}\n{function}"),
             Err(err) => log::info!(target: COMMUNICATION_LOG, "< {message}\n(undecodable: {err})"),
         }
@@ -368,7 +398,8 @@ impl HsmsProtocol {
             return None;
         }
 
-        self.core.wait_response(system, &receiver, self.settings.timeouts().t6)
+        self.core
+            .wait_response(system, &receiver, self.settings.timeouts().t6)
     }
 
     /// Send a select request and wait for the response.
@@ -430,7 +461,11 @@ impl Protocol for HsmsProtocol {
         self.connection().disable();
     }
 
-    fn create_message_for_function(&self, function: &StreamFunction, system: u32) -> crate::Result<Message> {
+    fn create_message_for_function(
+        &self,
+        function: &StreamFunction,
+        system: u32,
+    ) -> crate::Result<Message> {
         let header = HsmsHeader::stream_function(
             system,
             function.stream(),
@@ -457,7 +492,9 @@ impl Protocol for HsmsProtocol {
             return false;
         }
 
-        let info = self.core.queue_send_block(HsmsBlock::new(header, message.data.clone()).encode());
+        let info = self
+            .core
+            .queue_send_block(HsmsBlock::new(header, message.data.clone()).encode());
         self.dispatcher.trigger_receiver();
         info.wait()
     }
@@ -469,7 +506,10 @@ impl Protocol for HsmsProtocol {
             ("connect_mode", self.settings.connect_mode().to_string()),
             ("device_id", self.settings.device_id().to_string()),
             ("name", self.settings.name()),
-            ("connected", if self.is_connected() { "True" } else { "False" }.to_string()),
+            (
+                "connected",
+                if self.is_connected() { "True" } else { "False" }.to_string(),
+            ),
         ]
     }
 

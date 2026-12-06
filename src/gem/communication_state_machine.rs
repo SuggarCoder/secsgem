@@ -65,14 +65,26 @@ impl CommunicationStateMachine {
     pub fn new(settings: Arc<dyn Settings>) -> Self {
         use CommunicationState::*;
 
-        let state = |state, name, parent| State { state, name, parent };
+        let state = |state, name, parent| State {
+            state,
+            name,
+            parent,
+        };
         let states = vec![
             state(Disabled, "DISABLED", None),
             state(Enabled, "ENABLED", None),
             state(NotCommunicating, "NOT_COMMUNICATING", Some(Enabled)),
-            state(HostInitiatedConnect, "HOST_INITIATED_CONNECT", Some(Enabled)),
+            state(
+                HostInitiatedConnect,
+                "HOST_INITIATED_CONNECT",
+                Some(Enabled),
+            ),
             state(WaitCrFromHost, "WAIT_CR_FROM_HOST", Some(Enabled)),
-            state(EquipmentInitiatedConnect, "EQUIPMENT_INITIATED_CONNECT", Some(Enabled)),
+            state(
+                EquipmentInitiatedConnect,
+                "EQUIPMENT_INITIATED_CONNECT",
+                Some(Enabled),
+            ),
             state(WaitDelay, "WAIT_DELAY", Some(Enabled)),
             state(WaitCra, "WAIT_CRA", Some(Enabled)),
             state(Communicating, "COMMUNICATING", Some(Enabled)),
@@ -105,7 +117,11 @@ impl CommunicationStateMachine {
             transition("messagereceived", vec![WaitDelay], WaitCra),
             transition("s1f14received", vec![WaitCra], Communicating),
             transition("communicationfail", vec![Communicating], NotCommunicating),
-            transition("s1f13received", vec![WaitCrFromHost, WaitDelay, WaitCra], Communicating),
+            transition(
+                "s1f13received",
+                vec![WaitCrFromHost, WaitDelay, WaitCra],
+                Communicating,
+            ),
         ];
 
         let inner = Arc::new(Inner {
@@ -119,10 +135,19 @@ impl CommunicationStateMachine {
         inner.machine.on_enter(WaitCra, move |_| {
             if let Some(inner) = weak.upgrade() {
                 let weak = Arc::downgrade(&inner);
-                let timer = Timer::start_secs(inner.settings.timeouts().t3, "secsgem_gem_waitCraTimer", move || {
-                    Self::timeout(&weak, "communicationreqfail");
-                });
-                if let Some(old) = inner.wait_cra_timer.lock().expect("timer lock").replace(timer) {
+                let timer = Timer::start_secs(
+                    inner.settings.timeouts().t3,
+                    "secsgem_gem_waitCraTimer",
+                    move || {
+                        Self::timeout(&weak, "communicationreqfail");
+                    },
+                );
+                if let Some(old) = inner
+                    .wait_cra_timer
+                    .lock()
+                    .expect("timer lock")
+                    .replace(timer)
+                {
                     old.cancel();
                 }
             }
@@ -137,7 +162,12 @@ impl CommunicationStateMachine {
                     "secsgem_gem_commDelayTimer",
                     move || Self::timeout(&weak, "delayexpired"),
                 );
-                if let Some(old) = inner.comm_delay_timer.lock().expect("timer lock").replace(timer) {
+                if let Some(old) = inner
+                    .comm_delay_timer
+                    .lock()
+                    .expect("timer lock")
+                    .replace(timer)
+                {
                     old.cancel();
                 }
             }

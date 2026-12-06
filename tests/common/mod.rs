@@ -8,8 +8,8 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use secsgem::common::{
-    CommonSettings, Connection, ConnectionEvents, EventData, GenericHeader, Header, Message, Protocol, ProtocolCore,
-    Settings,
+    CommonSettings, Connection, ConnectionEvents, EventData, GenericHeader, Header, Message,
+    Protocol, ProtocolCore, Settings,
 };
 use secsgem::hsms::{HsmsBlock, HsmsMessage};
 use secsgem::secs::StreamFunction;
@@ -50,7 +50,11 @@ impl<T> Inbox<T> {
             if now >= deadline {
                 return None;
             }
-            items = self.condition.wait_timeout(items, deadline - now).unwrap().0;
+            items = self
+                .condition
+                .wait_timeout(items, deadline - now)
+                .unwrap()
+                .0;
         }
     }
 
@@ -186,7 +190,11 @@ impl Protocol for MockProtocol {
 
     fn disable(&self) {}
 
-    fn create_message_for_function(&self, function: &StreamFunction, system: u32) -> secsgem::Result<Message> {
+    fn create_message_for_function(
+        &self,
+        function: &StreamFunction,
+        system: u32,
+    ) -> secsgem::Result<Message> {
         Ok(Message::new(
             Header::Generic(GenericHeader::new(
                 system,
@@ -271,12 +279,14 @@ impl Connection for MockHsmsConnection {
         let mut buffer = self.buffer.lock().unwrap();
         buffer.extend_from_slice(data);
         while buffer.len() >= 4 {
-            let length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as usize + 4;
+            let length =
+                u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as usize + 4;
             if buffer.len() < length {
                 break;
             }
             let block: Vec<u8> = buffer.drain(..length).collect();
-            self.blocks.push(HsmsBlock::decode(&block).expect("valid HSMS block"));
+            self.blocks
+                .push(HsmsBlock::decode(&block).expect("valid HSMS block"));
         }
         true
     }

@@ -4,7 +4,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::common::settings::impl_common_settings_builder;
-use crate::common::{CommonSettings, Connection, Protocol, Settings, TcpConnection, TcpEndpoint, TcpMode};
+use crate::common::{
+    CommonSettings, Connection, Protocol, Settings, TcpConnection, TcpEndpoint, TcpMode,
+};
 use crate::secsi::SecsIProtocol;
 
 /// SECS-I over TCP connect mode (client or server).
@@ -103,7 +105,10 @@ impl Settings for SecsITcpSettings {
     }
 
     fn name(&self) -> String {
-        format!("SECSITCP-{}_{}:{}", self.connect_mode, self.address, self.port)
+        format!(
+            "SECSITCP-{}_{}:{}",
+            self.connect_mode, self.address, self.port
+        )
     }
 
     fn generate_thread_name(&self, functionality: &str) -> String {

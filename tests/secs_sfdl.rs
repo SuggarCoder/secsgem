@@ -114,10 +114,11 @@ fn assert_parse_error(sfdl: &str, message: &str) {
 
 #[test]
 fn sfdl_function() {
-    let def = Arc::new(dummy_def(
-        2,
-        30,
-        "
+    let def = Arc::new(
+        dummy_def(
+            2,
+            30,
+            "
                 < L
                     < L
                         < ECID >
@@ -129,12 +130,16 @@ fn sfdl_function() {
                     >
                 >
             ",
-    )
-    .unwrap());
+        )
+        .unwrap(),
+    );
 
     let function = StreamFunction::with(
         def.clone(),
-        vlist![vlist![1, "NAME", 0, 10, 5, "mm"], vlist![2, "NEWNAME", 10, 20, 15, "qm"]],
+        vlist![
+            vlist![1, "NAME", 0, 10, 5, "mm"],
+            vlist![2, "NEWNAME", 10, 20, 15, "qm"]
+        ],
     )
     .unwrap();
 
@@ -166,10 +171,11 @@ fn sfdl_function() {
 
 #[test]
 fn custom_sfdl_function() {
-    let def = Arc::new(dummy_def(
-        1,
-        1,
-        "
+    let def = Arc::new(
+        dummy_def(
+            1,
+            1,
+            "
                 < L
                     < DSID >
                     < L DV
@@ -180,8 +186,9 @@ fn custom_sfdl_function() {
                     >
                 >
             ",
-    )
-    .unwrap());
+        )
+        .unwrap(),
+    );
 
     let function = StreamFunction::with(
         def.clone(),
@@ -230,12 +237,18 @@ fn missing_closing_tag() {
 
 #[test]
 fn invalid_closing_tag() {
-    assert_parse_error("< DSID INVALID_DATA", "\n< DSID INVALID_DATA\n       ^-- Closing tag '>' expected");
+    assert_parse_error(
+        "< DSID INVALID_DATA",
+        "\n< DSID INVALID_DATA\n       ^-- Closing tag '>' expected",
+    );
 }
 
 #[test]
 fn invalid_item() {
-    assert_parse_error("< INVALID >", "\n< INVALID >\n  ^-- Unknown data type INVALID");
+    assert_parse_error(
+        "< INVALID >",
+        "\n< INVALID >\n  ^-- Unknown data type INVALID",
+    );
 }
 
 #[test]

@@ -72,7 +72,10 @@ impl DataItemDef {
 
     /// Get the value of a named constant.
     pub fn constant(&self, name: &str) -> Option<i64> {
-        self.values.iter().find(|v| v.constant == Some(name)).map(|v| v.start)
+        self.values
+            .iter()
+            .find(|v| v.constant == Some(name))
+            .map(|v| v.start)
     }
 
     /// Get the description of a value.

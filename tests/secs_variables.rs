@@ -185,9 +185,15 @@ fn dynamic_constructor_u4() {
 fn dynamic_constructor_wrong_type() {
     let mut secsvar = dynamic(&[VarType::U4]);
 
-    assert_err!(secsvar.set(b"testString"), Error::Value(_));
-    assert_err!(secsvar.set(Variable::string(b"testString").unwrap()), Error::Value(_));
-    assert_err!(dynamic_with(&[VarType::U4], b"testString"), Error::Value(_));
+    // Python `bytes` are parsed like text by the numeric types (int(b"testString") -> ValueError). The Rust
+    // `Value::Bytes` has Python `bytearray` semantics (byte list) for numeric types, so the textual equivalent
+    // of the python value is used here.
+    assert_err!(secsvar.set("testString"), Error::Value(_));
+    assert_err!(
+        secsvar.set(Variable::string(b"testString").unwrap()),
+        Error::Value(_)
+    );
+    assert_err!(dynamic_with(&[VarType::U4], "testString"), Error::Value(_));
 }
 
 #[test]
@@ -269,7 +275,10 @@ fn dynamic_decode_with_all_types_allowed() {
 #[test]
 fn dynamic_decode_array() {
     let mut secsvar = dynamic(&[VarType::Array]);
-    let mut encodevar = Variable::Array(Array::new(DataFormat::item(ItemSpec::fixed("DATA", VarType::U4, -1)), -1));
+    let mut encodevar = Variable::Array(Array::new(
+        DataFormat::item(ItemSpec::fixed("DATA", VarType::U4, -1)),
+        -1,
+    ));
     encodevar.append(1337).unwrap();
     encodevar.append(1338).unwrap();
 
@@ -423,8 +432,12 @@ fn dynamic_get_item() {
 fn dynamic_set_item() {
     let mut secsvar = dynamic_with(&[VarType::U1], 1).unwrap();
 
-    let Variable::Dynamic(d) = &mut secsvar else { panic!("dynamic expected") };
-    let Some(Variable::Number(n)) = d.value_mut() else { panic!("number expected") };
+    let Variable::Dynamic(d) = &mut secsvar else {
+        panic!("dynamic expected")
+    };
+    let Some(Variable::Number(n)) = d.value_mut() else {
+        panic!("number expected")
+    };
     n.set_item(0, 2).unwrap();
 
     assert_eq!(secsvar.item(0).unwrap(), 2);
@@ -473,7 +486,11 @@ fn list_constructor_without_defaults() {
     let mut secsvar = list_of(&[&MDLN::DEF, &SOFTREV::DEF]);
 
     secsvar.field_mut("MDLN").unwrap().set("MDLN").unwrap();
-    secsvar.field_mut("SOFTREV").unwrap().set("SOFTREV").unwrap();
+    secsvar
+        .field_mut("SOFTREV")
+        .unwrap()
+        .set("SOFTREV")
+        .unwrap();
 
     assert_mdln_softrev(&secsvar, "MDLN", "SOFTREV");
 }
@@ -489,14 +506,19 @@ fn list_constructor_illegal_value() {
 #[test]
 fn list_attribute_setter_matching_secs_var() {
     let mut secsvar = mdln_softrev();
-    secsvar.set_field("MDLN", Variable::string("NLDM").unwrap()).unwrap();
+    secsvar
+        .set_field("MDLN", Variable::string("NLDM").unwrap())
+        .unwrap();
     assert_mdln_softrev(&secsvar, "NLDM", "SOFTREV");
 }
 
 #[test]
 fn list_attribute_setter_illegal_secs_var() {
     let mut secsvar = objack_softrev();
-    assert_err!(secsvar.set_field("OBJACK", Variable::string("NLDM").unwrap()), Error::Type(_));
+    assert_err!(
+        secsvar.set_field("OBJACK", Variable::string("NLDM").unwrap()),
+        Error::Type(_)
+    );
 }
 
 #[test]
@@ -523,13 +545,20 @@ fn list_attribute_getter_unknown() {
 fn list_attribute_setter_unknown() {
     // Python AttributeError -> Key error
     let mut secsvar = mdln_softrev();
-    assert_err!(secsvar.set_field("ASDF", Variable::string("NLDM").unwrap()), Error::Key(_));
+    assert_err!(
+        secsvar.set_field("ASDF", Variable::string("NLDM").unwrap()),
+        Error::Key(_)
+    );
 }
 
 #[test]
 fn list_item_setter_matching_secs_var() {
     let mut secsvar = mdln_softrev();
-    secsvar.field_mut("MDLN").unwrap().set(Variable::string("NLDM").unwrap()).unwrap();
+    secsvar
+        .field_mut("MDLN")
+        .unwrap()
+        .set(Variable::string("NLDM").unwrap())
+        .unwrap();
     assert_mdln_softrev(&secsvar, "NLDM", "SOFTREV");
 
     let expected = Variable::string("NLDM").unwrap();
@@ -541,7 +570,10 @@ fn list_item_setter_matching_secs_var() {
 fn list_item_setter_illegal_secs_var() {
     let mut secsvar = objack_softrev();
     assert_err!(
-        secsvar.field_mut("OBJACK").unwrap().set(Variable::string("NLDM").unwrap()),
+        secsvar
+            .field_mut("OBJACK")
+            .unwrap()
+            .set(Variable::string("NLDM").unwrap()),
         Error::Type(_)
     );
 }
@@ -556,7 +588,10 @@ fn list_item_setter_matching_value() {
 #[test]
 fn list_item_setter_illegal_value() {
     let mut secsvar = objack_softrev();
-    assert_err!(secsvar.field_mut("OBJACK").unwrap().set("NLDM"), Error::Value(_));
+    assert_err!(
+        secsvar.field_mut("OBJACK").unwrap().set("NLDM"),
+        Error::Value(_)
+    );
 }
 
 #[test]
@@ -570,20 +605,33 @@ fn list_item_getter_unknown() {
 fn list_item_setter_unknown() {
     let mut secsvar = mdln_softrev();
     assert!(secsvar.field_mut("ASDF").is_none());
-    assert_err!(secsvar.set_field("ASDF", Variable::string("NLDM").unwrap()), Error::Key(_));
+    assert_err!(
+        secsvar.set_field("ASDF", Variable::string("NLDM").unwrap()),
+        Error::Key(_)
+    );
 }
 
 #[test]
 fn list_index_setter_matching_secs_var() {
     let mut secsvar = mdln_softrev();
-    secsvar.at_mut(0).unwrap().set(Variable::string("NLDM").unwrap()).unwrap();
+    secsvar
+        .at_mut(0)
+        .unwrap()
+        .set(Variable::string("NLDM").unwrap())
+        .unwrap();
     assert_mdln_softrev(&secsvar, "NLDM", "SOFTREV");
 }
 
 #[test]
 fn list_index_setter_illegal_secs_var() {
     let mut secsvar = objack_softrev();
-    assert_err!(secsvar.at_mut(0).unwrap().set(Variable::string("NLDM").unwrap()), Error::Type(_));
+    assert_err!(
+        secsvar
+            .at_mut(0)
+            .unwrap()
+            .set(Variable::string("NLDM").unwrap()),
+        Error::Type(_)
+    );
 }
 
 #[test]
@@ -617,7 +665,9 @@ fn list_index_setter_unknown() {
 fn list_iteration() {
     let secsvar = list_with(&[&MDLN::DEF, &SOFTREV::DEF], vlist!["MDLN1", "SOFTREV1"]).unwrap();
 
-    let Variable::List(list) = &secsvar else { panic!("list expected") };
+    let Variable::List(list) = &secsvar else {
+        panic!("list expected")
+    };
     assert_eq!(list.names().len(), 2);
     for key in list.names() {
         assert!(["MDLN", "SOFTREV"].contains(&key.as_str()));
@@ -631,7 +681,10 @@ fn list_iteration() {
 #[test]
 fn list_repr() {
     let secsvar = list_with(&[&MDLN::DEF, &SOFTREV::DEF], vlist!["MDLN1", "SOFTREV1"]).unwrap();
-    assert_eq!(secsvar.to_string(), "<L [2]\n  <A \"MDLN1\">\n  <A \"SOFTREV1\">\n\n>");
+    assert_eq!(
+        secsvar.to_string(),
+        "<L [2]\n  <A \"MDLN1\">\n  <A \"SOFTREV1\">\n\n>"
+    );
 }
 
 #[test]
@@ -660,7 +713,10 @@ fn list_setting_list_matching_length() {
 #[test]
 fn list_setting_list_to_big() {
     let mut secsvar = list_of(&[&MDLN::DEF, &SOFTREV::DEF]);
-    assert_err!(secsvar.set(vlist!["MDLN", "SOFTREV", "MDLN2"]), Error::Value(_));
+    assert_err!(
+        secsvar.set(vlist!["MDLN", "SOFTREV", "MDLN2"]),
+        Error::Value(_)
+    );
 }
 
 #[test]
@@ -682,7 +738,10 @@ fn list_getting_list() {
 #[test]
 fn list_encode() {
     let secsvar = list_with(&[&MDLN::DEF, &SOFTREV::DEF], vlist!["MDLN1", "SOFTREV1"]).unwrap();
-    assert_eq!(secsvar.encode().unwrap(), b"\x01\x02A\x05MDLN1A\x08SOFTREV1");
+    assert_eq!(
+        secsvar.encode().unwrap(),
+        b"\x01\x02A\x05MDLN1A\x08SOFTREV1"
+    );
 }
 
 #[test]
@@ -695,7 +754,9 @@ fn list_decode() {
     assert_eq!(*secsvar.field("MDLN").unwrap(), "");
     assert_eq!(*secsvar.field("SOFTREV").unwrap(), "");
 
-    secsvar.decode(b"\x01\x02A\x05MDLN1A\x08SOFTREV1", 0).unwrap();
+    secsvar
+        .decode(b"\x01\x02A\x05MDLN1A\x08SOFTREV1", 0)
+        .unwrap();
 
     assert_eq!(*secsvar.field("MDLN").unwrap(), "MDLN1");
     assert_eq!(*secsvar.field("SOFTREV").unwrap(), "SOFTREV1");
@@ -714,20 +775,33 @@ fn array_constructor() {
 
 #[test]
 fn array_constructor_illegal_value() {
-    assert_err!(array_with(&OBJACK::DEF, vlist!["MDLN1", "MDLN2"]), Error::Value(_));
+    assert_err!(
+        array_with(&OBJACK::DEF, vlist!["MDLN1", "MDLN2"]),
+        Error::Value(_)
+    );
 }
 
 #[test]
 fn array_item_setter_matching_secs_var() {
     let mut secsvar = array_with(&MDLN::DEF, vlist!["MDLN", "SOFTREV"]).unwrap();
-    secsvar.at_mut(0).unwrap().set(Variable::string("NLDM").unwrap()).unwrap();
+    secsvar
+        .at_mut(0)
+        .unwrap()
+        .set(Variable::string("NLDM").unwrap())
+        .unwrap();
     assert_eq!(secsvar.at(0).unwrap().get(), "NLDM");
 }
 
 #[test]
 fn array_item_setter_illegal_secs_var() {
     let mut secsvar = array_with(&OBJACK::DEF, vlist![0, 1]).unwrap();
-    assert_err!(secsvar.at_mut(0).unwrap().set(Variable::string("NLDM").unwrap()), Error::Type(_));
+    assert_err!(
+        secsvar
+            .at_mut(0)
+            .unwrap()
+            .set(Variable::string("NLDM").unwrap()),
+        Error::Type(_)
+    );
 }
 
 #[test]
@@ -782,7 +856,10 @@ fn array_setting_list_matching_length() {
 #[test]
 fn array_setting_list_to_big() {
     let mut secsvar = array_count(&MDLN::DEF, 2);
-    assert_err!(secsvar.set(vlist!["MDLN", "SOFTREV", "MDLN2"]), Error::Value(_));
+    assert_err!(
+        secsvar.set(vlist!["MDLN", "SOFTREV", "MDLN2"]),
+        Error::Value(_)
+    );
 }
 
 #[test]
@@ -804,7 +881,10 @@ fn array_getting_list() {
 #[test]
 fn array_encode() {
     let secsvar = array_with(&MDLN::DEF, vlist!["MDLN1", "SOFTREV1"]).unwrap();
-    assert_eq!(secsvar.encode().unwrap(), b"\x01\x02A\x05MDLN1A\x08SOFTREV1");
+    assert_eq!(
+        secsvar.encode().unwrap(),
+        b"\x01\x02A\x05MDLN1A\x08SOFTREV1"
+    );
 }
 
 #[test]
@@ -817,7 +897,9 @@ fn array_decode() {
     assert_eq!(*secsvar.at(0).unwrap(), "");
     assert_eq!(*secsvar.at(1).unwrap(), "");
 
-    secsvar.decode(b"\x01\x02A\x05MDLN1A\x08SOFTREV1", 0).unwrap();
+    secsvar
+        .decode(b"\x01\x02A\x05MDLN1A\x08SOFTREV1", 0)
+        .unwrap();
 
     assert_eq!(*secsvar.at(0).unwrap(), "MDLN1");
     assert_eq!(*secsvar.at(1).unwrap(), "SOFTREV1");
@@ -885,7 +967,10 @@ fn binary_encode_single() {
 
 #[test]
 fn binary_encode_multi() {
-    assert_eq!(var(VarType::Binary, b"\x01\x0b\x19").encode().unwrap(), b"!\x03\x01\x0b\x19");
+    assert_eq!(
+        var(VarType::Binary, b"\x01\x0b\x19").encode().unwrap(),
+        b"!\x03\x01\x0b\x19"
+    );
 }
 
 #[test]
@@ -900,7 +985,10 @@ fn binary_decode_single() {
 
 #[test]
 fn binary_decode_multi() {
-    assert_eq!(decoded(VarType::Binary, b"!\x03\x01\x0b\x19").get(), Value::bytes(b"\x01\x0b\x19"));
+    assert_eq!(
+        decoded(VarType::Binary, b"!\x03\x01\x0b\x19").get(),
+        Value::bytes(b"\x01\x0b\x19")
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -950,7 +1038,9 @@ fn boolean_getting_item() {
 fn boolean_setting_item() {
     let mut secsvar = var(VarType::Boolean, vlist![true, false, true]);
 
-    let Variable::Boolean(b) = &mut secsvar else { panic!("boolean expected") };
+    let Variable::Boolean(b) = &mut secsvar else {
+        panic!("boolean expected")
+    };
     b.set_item(0, false).unwrap();
 
     assert_eq!(secsvar.item(0).unwrap(), false);
@@ -974,7 +1064,9 @@ fn boolean_encode_single() {
 #[test]
 fn boolean_encode_multi() {
     assert_eq!(
-        var(VarType::Boolean, vlist![true, true, false]).encode().unwrap(),
+        var(VarType::Boolean, vlist![true, true, false])
+            .encode()
+            .unwrap(),
         b"%\x03\x01\x01\x00"
     );
 }
@@ -991,7 +1083,10 @@ fn boolean_decode_single() {
 
 #[test]
 fn boolean_decode_multi() {
-    assert_eq!(decoded(VarType::Boolean, b"%\x03\x01\x01\x00").get(), vlist![true, true, false]);
+    assert_eq!(
+        decoded(VarType::Boolean, b"%\x03\x01\x01\x00").get(),
+        vlist![true, true, false]
+    );
 }
 
 #[test]
@@ -1035,7 +1130,10 @@ macro_rules! text_tests {
             #[test]
             fn set_with_illegal_type() {
                 let mut secsvar = empty($typ);
-                assert_err!(secsvar.set(Variable::boolean(true).unwrap()), Error::Type(_));
+                assert_err!(
+                    secsvar.set(Variable::boolean(true).unwrap()),
+                    Error::Type(_)
+                );
             }
 
             #[test]
@@ -1117,17 +1215,26 @@ text_tests!(jis8, VarType::Jis8, b'E');
 
 #[test]
 fn string_encode_string() {
-    assert_eq!(var(VarType::String, "testString").encode().unwrap(), b"A\ntestString");
+    assert_eq!(
+        var(VarType::String, "testString").encode().unwrap(),
+        b"A\ntestString"
+    );
 }
 
 #[test]
 fn string_decode_string_non_printing() {
-    assert_eq!(decoded(VarType::String, b"A\ntestStrin\xc2").get(), "testStrin\u{c2}");
+    assert_eq!(
+        decoded(VarType::String, b"A\ntestStrin\xc2").get(),
+        "testStrin\u{c2}"
+    );
 }
 
 #[test]
 fn jis8_encode_string() {
-    assert_eq!(var(VarType::Jis8, "testString\u{a5}").encode().unwrap(), b"E\x0btestString\\");
+    assert_eq!(
+        var(VarType::Jis8, "testString\u{a5}").encode().unwrap(),
+        b"E\x0btestString\\"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1277,13 +1384,19 @@ fn i8_getting_uninitialized() {
 
 #[test]
 fn i8_encode() {
-    assert_eq!(var(VarType::I8, 1337).encode().unwrap(), b"a\x08\x00\x00\x00\x00\x00\x00\x059");
+    assert_eq!(
+        var(VarType::I8, 1337).encode().unwrap(),
+        b"a\x08\x00\x00\x00\x00\x00\x00\x059"
+    );
 }
 
 #[test]
 fn i8_wrong_length_decode() {
     let mut secsvar = var(VarType::I8, 0);
-    assert_err!(secsvar.decode(b"a\x08\x00\x00\x00\x00\x00\x00", 0), Error::Value(_));
+    assert_err!(
+        secsvar.decode(b"a\x08\x00\x00\x00\x00\x00\x00", 0),
+        Error::Value(_)
+    );
 }
 
 #[test]

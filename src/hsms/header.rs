@@ -115,8 +115,22 @@ impl HsmsHeader {
     }
 
     /// Header for a data message (stream/function).
-    pub fn stream_function(system: u32, stream: u8, function: u8, require_response: bool, device_id: u16) -> Self {
-        Self::new(system, device_id, stream, function, require_response, 0, HsmsSType::DataMessage)
+    pub fn stream_function(
+        system: u32,
+        stream: u8,
+        function: u8,
+        require_response: bool,
+        device_id: u16,
+    ) -> Self {
+        Self::new(
+            system,
+            device_id,
+            stream,
+            function,
+            require_response,
+            0,
+            HsmsSType::DataMessage,
+        )
     }
 
     /// Header for a select request.
@@ -151,7 +165,15 @@ impl HsmsHeader {
 
     /// Header for a reject request.
     pub fn reject_req(system: u32, s_type: HsmsSType, reason: u8) -> Self {
-        Self::new(system, 0xFFFF, s_type.value(), reason, false, 0, HsmsSType::RejectReq)
+        Self::new(
+            system,
+            0xFFFF,
+            s_type.value(),
+            reason,
+            false,
+            0,
+            HsmsSType::RejectReq,
+        )
     }
 
     /// Header for a separate request.

@@ -23,7 +23,8 @@ fn spawn<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> mpsc::Rec
 
 /// Wait for a thread started with [`spawn`] to finish (like `join(1)` + `assertFalse(is_alive())`).
 fn join<T>(rx: mpsc::Receiver<T>) -> T {
-    rx.recv_timeout(Duration::from_secs(1)).expect("thread did not finish")
+    rx.recv_timeout(Duration::from_secs(1))
+        .expect("thread did not finish")
 }
 
 fn new_client() -> (Arc<MockSettings>, Arc<MockProtocol>, Arc<SecsHandler>) {
@@ -41,10 +42,15 @@ fn new_client() -> (Arc<MockSettings>, Arc<MockProtocol>, Arc<SecsHandler>) {
 fn secs_decode() {
     let (settings, protocol, client) = new_client();
 
-    let function = client.stream_function_with(1, 2, vlist!["MDLN", "SOFTREV"]).unwrap();
+    let function = client
+        .stream_function_with(1, 2, vlist!["MDLN", "SOFTREV"])
+        .unwrap();
     let packet = protocol.create_message_for_function(&function, 0).unwrap();
 
-    let function = settings.streams_functions().decode_message(Some(&packet)).unwrap();
+    let function = settings
+        .streams_functions()
+        .decode_message(Some(&packet))
+        .unwrap();
 
     assert_eq!(function.stream(), 1);
     assert_eq!(function.function(), 2);
@@ -64,7 +70,10 @@ fn secs_decode_none() {
 fn secs_decode_invalid_stream() {
     let (settings, _protocol, _client) = new_client();
 
-    let packet = Message::new(Header::Generic(GenericHeader::new(0, 0, 99, 1, false)), vec![]);
+    let packet = Message::new(
+        Header::Generic(GenericHeader::new(0, 0, 99, 1, false)),
+        vec![],
+    );
 
     let result = settings.streams_functions().decode_message(Some(&packet));
     assert!(matches!(result, Err(Error::Value(_))));
@@ -74,7 +83,10 @@ fn secs_decode_invalid_stream() {
 fn secs_decode_invalid_function() {
     let (settings, _protocol, _client) = new_client();
 
-    let packet = Message::new(Header::Generic(GenericHeader::new(0, 0, 1, 99, false)), vec![]);
+    let packet = Message::new(
+        Header::Generic(GenericHeader::new(0, 0, 1, 99, false)),
+        vec![],
+    );
 
     let result = settings.streams_functions().decode_message(Some(&packet));
     assert!(matches!(result, Err(Error::Value(_))));
@@ -126,8 +138,15 @@ impl Passive {
         Self { protocol, client }
     }
 
-    fn create(&self, stream: u8, function: u8, value: impl Into<Value>) -> secsgem::secs::StreamFunction {
-        self.client.stream_function_with(stream, function, value).unwrap()
+    fn create(
+        &self,
+        stream: u8,
+        function: u8,
+        value: impl Into<Value>,
+    ) -> secsgem::secs::StreamFunction {
+        self.client
+            .stream_function_with(stream, function, value)
+            .unwrap()
     }
 }
 
@@ -155,7 +174,8 @@ fn stream_function_receiving() {
 
     // send s01e01
     let system_id = t.protocol.get_next_system_counter();
-    t.protocol.simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
+    t.protocol
+        .simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
 
     let packet = t.protocol.expect_system(system_id).expect("response");
     assert_header(&packet, 1, 2);
@@ -173,7 +193,10 @@ fn stream_function_sending() {
     let packet = t.protocol.expect_function(1).expect("S1F1");
     assert_header(&packet, 1, 1);
 
-    t.protocol.simulate_function(&t.client.stream_function(1, 2).unwrap(), packet.header.system());
+    t.protocol.simulate_function(
+        &t.client.stream_function(1, 2).unwrap(),
+        packet.header.system(),
+    );
 
     assert!(join(thread).is_some());
 }
@@ -184,7 +207,8 @@ fn stream_function_receiving_unhandled_function() {
     t.protocol.simulate_connect();
 
     let system_id = t.protocol.get_next_system_counter();
-    t.protocol.simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
+    t.protocol
+        .simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
 
     let packet = t.protocol.expect_system(system_id).expect("S9F5");
     assert_header(&packet, 9, 5);
@@ -199,7 +223,8 @@ fn stream_function_receiving_excepting_callback() {
         .register_stream_function(1, 1, |_, _| Err(Error::Value("testException".to_string())));
 
     let system_id = t.protocol.get_next_system_counter();
-    t.protocol.simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
+    t.protocol
+        .simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
 
     let packet = t.protocol.expect_system(system_id).expect("abort");
     assert_header(&packet, 1, 0);
@@ -241,7 +266,8 @@ fn disable_ceid_reports() {
     assert_eq!(function.field("DATAID").unwrap().get(), 0);
     assert_eq!(function.field("DATA").unwrap().get(), vlist![]);
 
-    t.protocol.simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
 
     assert!(join(thread).unwrap().is_some());
 }
@@ -261,7 +287,11 @@ fn list_svs_all() {
     assert_eq!(function.get(), vlist![]);
 
     t.protocol.simulate_function(
-        &t.create(1, 12, vlist![vdict! {"SVID" => 1, "SVNAME" => "SV1", "UNITS" => "mm"}]),
+        &t.create(
+            1,
+            12,
+            vlist![vdict! {"SVID" => 1, "SVNAME" => "SV1", "UNITS" => "mm"}],
+        ),
         packet.header.system(),
     );
 
@@ -283,7 +313,11 @@ fn list_svs_specific() {
     assert_eq!(function.get(), vlist![1]);
 
     t.protocol.simulate_function(
-        &t.create(1, 12, vlist![vdict! {"SVID" => 1, "SVNAME" => "SV1", "UNITS" => "mm"}]),
+        &t.create(
+            1,
+            12,
+            vlist![vdict! {"SVID" => 1, "SVNAME" => "SV1", "UNITS" => "mm"}],
+        ),
         packet.header.system(),
     );
 
@@ -304,7 +338,8 @@ fn request_svs() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![1]);
 
-    t.protocol.simulate_function(&t.create(1, 4, vlist![1337]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(1, 4, vlist![1337]), packet.header.system());
 
     assert_eq!(join(thread).unwrap().get(), vlist![1337]);
 }
@@ -323,7 +358,8 @@ fn request_sv() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![1]);
 
-    t.protocol.simulate_function(&t.create(1, 4, vlist![1337]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(1, 4, vlist![1337]), packet.header.system());
 
     assert_eq!(join(thread).unwrap(), 1337);
 }
@@ -353,7 +389,8 @@ fn list_ecs_all() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![]);
 
-    t.protocol.simulate_function(&t.create(2, 30, ec_list_response()), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 30, ec_list_response()), packet.header.system());
 
     join(thread).unwrap();
 }
@@ -372,7 +409,8 @@ fn list_ecs_specific() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![1]);
 
-    t.protocol.simulate_function(&t.create(2, 30, ec_list_response()), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 30, ec_list_response()), packet.header.system());
 
     join(thread).unwrap();
 }
@@ -391,7 +429,8 @@ fn request_ecs() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![1]);
 
-    t.protocol.simulate_function(&t.create(2, 14, vlist![1337]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 14, vlist![1337]), packet.header.system());
 
     assert_eq!(join(thread).unwrap().get(), vlist![1337]);
 }
@@ -410,7 +449,8 @@ fn request_ec() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![1]);
 
-    t.protocol.simulate_function(&t.create(2, 14, vlist![1337]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 14, vlist![1337]), packet.header.system());
 
     join(thread).unwrap();
 }
@@ -427,9 +467,13 @@ fn set_ecs() {
     assert_header(&packet, 2, 15);
 
     let function = t.client.decode(Some(&packet)).unwrap();
-    assert_eq!(function.get(), vlist![vdict! {"ECID" => 1, "ECV" => "1337"}]);
+    assert_eq!(
+        function.get(),
+        vlist![vdict! {"ECID" => 1, "ECV" => "1337"}]
+    );
 
-    t.protocol.simulate_function(&t.create(2, 16, EAC::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 16, EAC::ACK), packet.header.system());
 
     assert_eq!(join(thread).unwrap(), EAC::ACK);
 }
@@ -448,7 +492,8 @@ fn set_ec() {
     let function = t.client.decode(Some(&packet)).unwrap();
     assert_eq!(function.get(), vlist![vdict! {"ECID" => 1, "ECV" => 1337}]);
 
-    t.protocol.simulate_function(&t.create(2, 16, EAC::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 16, EAC::ACK), packet.header.system());
 
     assert_eq!(join(thread).unwrap(), EAC::ACK);
 }
@@ -468,7 +513,8 @@ fn send_equipment_terminal() {
     assert_eq!(function.field("TID").unwrap().get(), 0);
     assert_eq!(function.field("TEXT").unwrap().get(), "Hello World");
 
-    t.protocol.simulate_function(&t.create(10, 4, ACKC10::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(10, 4, ACKC10::ACCEPTED), packet.header.system());
 
     assert!(join(thread).unwrap().is_some());
 }
@@ -484,7 +530,8 @@ fn are_you_there() {
     let packet = t.protocol.expect_function(1).expect("S1F1");
     assert_header(&packet, 1, 1);
 
-    t.protocol.simulate_function(&t.create(1, 2, vlist![]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(1, 2, vlist![]), packet.header.system());
 
     assert!(join(thread).unwrap().is_some());
 }
@@ -502,7 +549,8 @@ fn unhandeled_function_callback() {
     });
 
     let system_id = t.protocol.get_next_system_counter();
-    t.protocol.simulate_function(&t.create(1, 2, vlist![]), system_id);
+    t.protocol
+        .simulate_function(&t.create(1, 2, vlist![]), system_id);
 
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(t.protocol.sent.len(), 0);
@@ -517,7 +565,8 @@ fn exception_function_callback() {
         .register_stream_function(1, 2, |_, _| Err(Error::Value("testException".to_string())));
 
     let system_id = t.protocol.get_next_system_counter();
-    t.protocol.simulate_function(&t.create(1, 2, vlist![]), system_id);
+    t.protocol
+        .simulate_function(&t.create(1, 2, vlist![]), system_id);
 }
 
 #[test]

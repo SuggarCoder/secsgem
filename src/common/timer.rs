@@ -15,23 +15,28 @@ impl Timer {
         let state = Arc::new((Mutex::new(false), Condvar::new()));
         let thread_state = state.clone();
 
-        let spawn = std::thread::Builder::new().name(name.to_string()).spawn(move || {
-            let (lock, condition) = &*thread_state;
-            let deadline = Instant::now() + delay;
-            let mut cancelled = lock.lock().expect("timer lock");
-            while !*cancelled {
-                let now = Instant::now();
-                if now >= deadline {
-                    break;
+        let spawn = std::thread::Builder::new()
+            .name(name.to_string())
+            .spawn(move || {
+                let (lock, condition) = &*thread_state;
+                let deadline = Instant::now() + delay;
+                let mut cancelled = lock.lock().expect("timer lock");
+                while !*cancelled {
+                    let now = Instant::now();
+                    if now >= deadline {
+                        break;
+                    }
+                    cancelled = condition
+                        .wait_timeout(cancelled, deadline - now)
+                        .expect("timer lock")
+                        .0;
                 }
-                cancelled = condition.wait_timeout(cancelled, deadline - now).expect("timer lock").0;
-            }
-            if *cancelled {
-                return;
-            }
-            drop(cancelled);
-            function();
-        });
+                if *cancelled {
+                    return;
+                }
+                drop(cancelled);
+                function();
+            });
 
         if let Err(err) = spawn {
             log::error!("failed to start timer thread {name}: {err}");
@@ -62,13 +67,17 @@ mod tests {
     fn timer_fires_and_cancels() {
         let fired = Arc::new(AtomicBool::new(false));
         let f = fired.clone();
-        let _timer = Timer::start(Duration::from_millis(10), "t1", move || f.store(true, Ordering::SeqCst));
+        let _timer = Timer::start(Duration::from_millis(10), "t1", move || {
+            f.store(true, Ordering::SeqCst)
+        });
         std::thread::sleep(Duration::from_millis(100));
         assert!(fired.load(Ordering::SeqCst));
 
         let fired = Arc::new(AtomicBool::new(false));
         let f = fired.clone();
-        let timer = Timer::start(Duration::from_millis(50), "t2", move || f.store(true, Ordering::SeqCst));
+        let timer = Timer::start(Duration::from_millis(50), "t2", move || {
+            f.store(true, Ordering::SeqCst)
+        });
         timer.cancel();
         std::thread::sleep(Duration::from_millis(100));
         assert!(!fired.load(Ordering::SeqCst));

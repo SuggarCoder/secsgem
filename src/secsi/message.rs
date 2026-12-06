@@ -32,7 +32,8 @@ impl SecsIBlock {
 
     /// Encode the block including length byte and checksum.
     pub fn encode(&self) -> Vec<u8> {
-        let length = u8::try_from(SecsIHeader::LENGTH + self.data.len()).expect("SECS-I block too large");
+        let length =
+            u8::try_from(SecsIHeader::LENGTH + self.data.len()).expect("SECS-I block too large");
         let mut result = Vec::with_capacity(usize::from(length) + 3);
         result.push(length);
         result.extend_from_slice(&self.header.encode());
@@ -90,7 +91,10 @@ impl SecsIMessage {
             .into_iter()
             .enumerate()
             .map(|(index, chunk)| {
-                let block_header = header.with_block(u16::try_from(index + 1).unwrap_or(u16::MAX), index + 1 == count);
+                let block_header = header.with_block(
+                    u16::try_from(index + 1).unwrap_or(u16::MAX),
+                    index + 1 == count,
+                );
                 SecsIBlock::new(block_header, chunk.to_vec())
             })
             .collect();
@@ -100,7 +104,9 @@ impl SecsIMessage {
 
     /// Create an (incomplete) message from a received block.
     pub fn from_block(block: SecsIBlock) -> Self {
-        Self { blocks: vec![block] }
+        Self {
+            blocks: vec![block],
+        }
     }
 
     /// Add a received block.
@@ -120,7 +126,10 @@ impl SecsIMessage {
 
     /// Get the joined data of all blocks.
     pub fn data(&self) -> Vec<u8> {
-        self.blocks.iter().flat_map(|b| b.data.iter().copied()).collect()
+        self.blocks
+            .iter()
+            .flat_map(|b| b.data.iter().copied())
+            .collect()
     }
 
     /// Check if the last block was received.

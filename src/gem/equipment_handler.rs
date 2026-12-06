@@ -6,16 +6,21 @@ use std::ops::Deref;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use super::entities::*;
-use super::{CommunicationState, ControlState, ControlStateMachine, GemHandler, InitialControlState, OnlineControlState};
+use super::{
+    CommunicationState, ControlState, ControlStateMachine, GemHandler, InitialControlState,
+    OnlineControlState,
+};
 use crate::common::{Message, Settings};
 use crate::secs::data_items::{ACKC5, ALCD, ALED, DRACK, ERACK, HCACK, LRACK};
 use crate::secs::{DataFormat, Id, StreamFunction, Value, VarType, Variable};
 use crate::{vdict, Error, Result};
 
 /// Callback requesting the value of a status variable.
-pub type StatusVariableCallback = Arc<dyn Fn(&GemEquipmentHandler, &Id, &StatusVariable) -> Result<Variable> + Send + Sync>;
+pub type StatusVariableCallback =
+    Arc<dyn Fn(&GemEquipmentHandler, &Id, &StatusVariable) -> Result<Variable> + Send + Sync>;
 /// Callback requesting the value of a data value.
-pub type DataValueCallback = Arc<dyn Fn(&GemEquipmentHandler, &Id, &DataValue) -> Result<Variable> + Send + Sync>;
+pub type DataValueCallback =
+    Arc<dyn Fn(&GemEquipmentHandler, &Id, &DataValue) -> Result<Variable> + Send + Sync>;
 /// Callback requesting the value of an equipment constant.
 pub type EquipmentConstantRequestCallback =
     Arc<dyn Fn(&GemEquipmentHandler, &Id, &EquipmentConstant) -> Result<Variable> + Send + Sync>;
@@ -23,7 +28,8 @@ pub type EquipmentConstantRequestCallback =
 pub type EquipmentConstantUpdateCallback =
     Arc<dyn Fn(&GemEquipmentHandler, &Id, &EquipmentConstant, &Value) + Send + Sync>;
 /// Callback for a remote command, receiving the parameters (name, value).
-pub type RemoteCommandCallback = Arc<dyn Fn(&GemEquipmentHandler, &[(String, Value)]) + Send + Sync>;
+pub type RemoteCommandCallback =
+    Arc<dyn Fn(&GemEquipmentHandler, &[(String, Value)]) + Send + Sync>;
 
 /// Data managed by the equipment handler.
 ///
@@ -77,7 +83,16 @@ impl Default for EquipmentData {
                 VarType::I2,
                 true,
             ),
-            EquipmentConstant::new(EquipmentConstantId::TimeFormat, "TimeFormat", 0, 2, 1, "", VarType::I4, true),
+            EquipmentConstant::new(
+                EquipmentConstantId::TimeFormat,
+                "TimeFormat",
+                0,
+                2,
+                1,
+                "",
+                VarType::I4,
+                true,
+            ),
         ]
         .into_iter()
         .map(|ec| (ec.ecid.clone(), ec))
@@ -93,10 +108,34 @@ impl Default for EquipmentData {
 
         let status_variables = [
             StatusVariable::new(StatusVariableId::Clock, "Clock", "", VarType::String, true),
-            StatusVariable::new(StatusVariableId::ControlState, "ControlState", "", VarType::Binary, true),
-            StatusVariable::new(StatusVariableId::EventsEnabled, "EventsEnabled", "", VarType::Array, true),
-            StatusVariable::new(StatusVariableId::AlarmsEnabled, "AlarmsEnabled", "", VarType::Array, true),
-            StatusVariable::new(StatusVariableId::AlarmsSet, "AlarmsSet", "", VarType::Array, true),
+            StatusVariable::new(
+                StatusVariableId::ControlState,
+                "ControlState",
+                "",
+                VarType::Binary,
+                true,
+            ),
+            StatusVariable::new(
+                StatusVariableId::EventsEnabled,
+                "EventsEnabled",
+                "",
+                VarType::Array,
+                true,
+            ),
+            StatusVariable::new(
+                StatusVariableId::AlarmsEnabled,
+                "AlarmsEnabled",
+                "",
+                VarType::Array,
+                true,
+            ),
+            StatusVariable::new(
+                StatusVariableId::AlarmsSet,
+                "AlarmsSet",
+                "",
+                VarType::Array,
+                true,
+            ),
         ]
         .into_iter()
         .map(|sv| (sv.svid.clone(), sv))
@@ -189,7 +228,11 @@ macro_rules! register {
 impl GemEquipmentHandler {
     /// Create an equipment handler with the default control state (ATTEMPT_ONLINE, REMOTE).
     pub fn new(settings: Arc<dyn Settings>) -> Arc<Self> {
-        Self::with_control_state(settings, InitialControlState::default(), OnlineControlState::default())
+        Self::with_control_state(
+            settings,
+            InitialControlState::default(),
+            OnlineControlState::default(),
+        )
     }
 
     /// Create an equipment handler with an initial control state.
@@ -202,7 +245,10 @@ impl GemEquipmentHandler {
             gem: GemHandler::new(settings, false),
             weak: weak.clone(),
             data: Mutex::new(EquipmentData::default()),
-            control_state: ControlStateMachine::new(initial_control_state, initial_online_control_state),
+            control_state: ControlStateMachine::new(
+                initial_control_state,
+                initial_online_control_state,
+            ),
             sv_callback: Mutex::new(None),
             dv_callback: Mutex::new(None),
             ec_request_callback: Mutex::new(None),
@@ -227,17 +273,25 @@ impl GemEquipmentHandler {
         register!(handler, 6, 15, on_s06f15);
 
         let weak = handler.weak.clone();
-        handler.control_state.on_enter(ControlState::AttemptOnline, move |_| {
-            if let Some(handler) = weak.upgrade() {
-                handler.on_control_state_attempt_online();
-            }
-        });
+        handler
+            .control_state
+            .on_enter(ControlState::AttemptOnline, move |_| {
+                if let Some(handler) = weak.upgrade() {
+                    handler.on_control_state_attempt_online();
+                }
+            });
 
         for (transition, ceid) in [
             ("initial_online_local", CollectionEventId::ControlStateLocal),
             ("switch_online_local", CollectionEventId::ControlStateLocal),
-            ("initial_online_remote", CollectionEventId::ControlStateRemote),
-            ("switch_online_remote", CollectionEventId::ControlStateRemote),
+            (
+                "initial_online_remote",
+                CollectionEventId::ControlStateRemote,
+            ),
+            (
+                "switch_online_remote",
+                CollectionEventId::ControlStateRemote,
+            ),
         ] {
             let weak = handler.weak.clone();
             let registered = handler.control_state.on_transition(transition, move |_| {
@@ -274,12 +328,16 @@ impl GemEquipmentHandler {
 
     /// Add or replace a status variable.
     pub fn add_status_variable(&self, status_variable: StatusVariable) {
-        self.data().status_variables.insert(status_variable.svid.clone(), status_variable);
+        self.data()
+            .status_variables
+            .insert(status_variable.svid.clone(), status_variable);
     }
 
     /// Add or replace a data value.
     pub fn add_data_value(&self, data_value: DataValue) {
-        self.data().data_values.insert(data_value.dvid.clone(), data_value);
+        self.data()
+            .data_values
+            .insert(data_value.dvid.clone(), data_value);
     }
 
     /// Add or replace a collection event.
@@ -303,13 +361,18 @@ impl GemEquipmentHandler {
 
     /// Add or replace a remote command.
     pub fn add_remote_command(&self, remote_command: RemoteCommand) {
-        self.data().remote_commands.insert(remote_command.rcmd.clone(), remote_command);
+        self.data()
+            .remote_commands
+            .insert(remote_command.rcmd.clone(), remote_command);
     }
 
     /// Set the callback requesting status variable values (default: the stored value).
     pub fn set_status_variable_callback(
         &self,
-        callback: impl Fn(&GemEquipmentHandler, &Id, &StatusVariable) -> Result<Variable> + Send + Sync + 'static,
+        callback: impl Fn(&GemEquipmentHandler, &Id, &StatusVariable) -> Result<Variable>
+            + Send
+            + Sync
+            + 'static,
     ) {
         *self.sv_callback.lock().expect("callback lock") = Some(Arc::new(callback));
     }
@@ -317,7 +380,10 @@ impl GemEquipmentHandler {
     /// Set the callback requesting data value values (default: the stored value).
     pub fn set_data_value_callback(
         &self,
-        callback: impl Fn(&GemEquipmentHandler, &Id, &DataValue) -> Result<Variable> + Send + Sync + 'static,
+        callback: impl Fn(&GemEquipmentHandler, &Id, &DataValue) -> Result<Variable>
+            + Send
+            + Sync
+            + 'static,
     ) {
         *self.dv_callback.lock().expect("callback lock") = Some(Arc::new(callback));
     }
@@ -325,7 +391,10 @@ impl GemEquipmentHandler {
     /// Set the callback requesting equipment constant values (default: the stored value).
     pub fn set_equipment_constant_request_callback(
         &self,
-        callback: impl Fn(&GemEquipmentHandler, &Id, &EquipmentConstant) -> Result<Variable> + Send + Sync + 'static,
+        callback: impl Fn(&GemEquipmentHandler, &Id, &EquipmentConstant) -> Result<Variable>
+            + Send
+            + Sync
+            + 'static,
     ) {
         *self.ec_request_callback.lock().expect("callback lock") = Some(Arc::new(callback));
     }
@@ -352,7 +421,10 @@ impl GemEquipmentHandler {
 
     /// Unregister the callback for a remote command.
     pub fn unregister_remote_command_callback(&self, rcmd: &str) {
-        self.rcmd_callbacks.lock().expect("callback lock").remove(rcmd);
+        self.rcmd_callbacks
+            .lock()
+            .expect("callback lock")
+            .remove(rcmd);
     }
 
     fn item_format(&self, name: &str) -> Result<DataFormat> {
@@ -490,8 +562,12 @@ impl GemEquipmentHandler {
         } else {
             let callback = self.sv_callback.lock().expect("callback lock").clone();
             match callback {
-                Some(callback) if status_variable.use_callback => callback(self, svid, status_variable),
-                _ => status_variable.value_type.with(status_variable.value.clone()),
+                Some(callback) if status_variable.use_callback => {
+                    callback(self, svid, status_variable)
+                }
+                _ => status_variable
+                    .value_type
+                    .with(status_variable.value.clone()),
             }
         }
     }
@@ -500,14 +576,20 @@ impl GemEquipmentHandler {
     pub fn get_dv_value(&self, data_value: &DataValue) -> Result<Variable> {
         let callback = self.dv_callback.lock().expect("callback lock").clone();
         match callback {
-            Some(callback) if data_value.use_callback => callback(self, &data_value.dvid, data_value),
+            Some(callback) if data_value.use_callback => {
+                callback(self, &data_value.dvid, data_value)
+            }
             _ => data_value.value_type.with(data_value.value.clone()),
         }
     }
 
     fn requested_ids(&self, message: &Message) -> Result<Vec<Value>> {
         let function = self.decode(Some(message))?;
-        Ok(function.get().as_list().map(<[Value]>::to_vec).unwrap_or_default())
+        Ok(function
+            .get()
+            .as_list()
+            .map(<[Value]>::to_vec)
+            .unwrap_or_default())
     }
 
     fn on_s01f03(&self, message: &Message) -> Result<Option<StreamFunction>> {
@@ -520,7 +602,9 @@ impl GemEquipmentHandler {
             } else {
                 requested
                     .iter()
-                    .map(|id| Id::from_value(id).and_then(|id| data.status_variables.get(&id).cloned()))
+                    .map(|id| {
+                        Id::from_value(id).and_then(|id| data.status_variables.get(&id).cloned())
+                    })
                     .collect()
             }
         };
@@ -550,10 +634,12 @@ impl GemEquipmentHandler {
         } else {
             requested
                 .iter()
-                .map(|id| match Id::from_value(id).and_then(|id| data.status_variables.get(&id)) {
-                    Some(sv) => describe(sv),
-                    None => vdict! {"SVID" => id, "SVNAME" => "", "UNITS" => ""},
-                })
+                .map(
+                    |id| match Id::from_value(id).and_then(|id| data.status_variables.get(&id)) {
+                        Some(sv) => describe(sv),
+                        None => vdict! {"SVID" => id, "SVNAME" => "", "UNITS" => ""},
+                    },
+                )
                 .collect()
         };
         drop(data);
@@ -567,19 +653,27 @@ impl GemEquipmentHandler {
     pub fn get_ec_value(&self, equipment_constant: &EquipmentConstant) -> Result<Variable> {
         let ecid = &equipment_constant.ecid;
         if *ecid == EquipmentConstantId::EstablishCommunicationsTimeout.into() {
-            return equipment_constant
-                .value_type
-                .with(number_value(self.settings().common().establish_communication_timeout()));
+            return equipment_constant.value_type.with(number_value(
+                self.settings().common().establish_communication_timeout(),
+            ));
         }
         if *ecid == EquipmentConstantId::TimeFormat.into() {
             let time_format = self.data().time_format;
             return equipment_constant.value_type.with(time_format);
         }
 
-        let callback = self.ec_request_callback.lock().expect("callback lock").clone();
+        let callback = self
+            .ec_request_callback
+            .lock()
+            .expect("callback lock")
+            .clone();
         match callback {
-            Some(callback) if equipment_constant.use_callback => callback(self, ecid, equipment_constant),
-            _ => equipment_constant.value_type.with(equipment_constant.value.clone()),
+            Some(callback) if equipment_constant.use_callback => {
+                callback(self, ecid, equipment_constant)
+            }
+            _ => equipment_constant
+                .value_type
+                .with(equipment_constant.value.clone()),
         }
     }
 
@@ -599,9 +693,15 @@ impl GemEquipmentHandler {
             }
         }
 
-        let callback = self.ec_update_callback.lock().expect("callback lock").clone();
+        let callback = self
+            .ec_update_callback
+            .lock()
+            .expect("callback lock")
+            .clone();
         match callback {
-            Some(callback) if equipment_constant.use_callback => callback(self, ecid, equipment_constant, &value),
+            Some(callback) if equipment_constant.use_callback => {
+                callback(self, ecid, equipment_constant, &value)
+            }
             _ => {
                 if let Some(constant) = self.data().equipment_constants.get_mut(ecid) {
                     constant.value = value;
@@ -616,11 +716,17 @@ impl GemEquipmentHandler {
         let constants: Vec<Option<EquipmentConstant>> = {
             let data = self.data();
             if requested.is_empty() {
-                data.equipment_constants.values().cloned().map(Some).collect()
+                data.equipment_constants
+                    .values()
+                    .cloned()
+                    .map(Some)
+                    .collect()
             } else {
                 requested
                     .iter()
-                    .map(|id| Id::from_value(id).and_then(|id| data.equipment_constants.get(&id).cloned()))
+                    .map(|id| {
+                        Id::from_value(id).and_then(|id| data.equipment_constants.get(&id).cloned())
+                    })
                     .collect()
             }
         };
@@ -651,12 +757,16 @@ impl GemEquipmentHandler {
                     None => eac = 1,
                     Some(constant) => {
                         let value = ecv.as_float();
-                        if let (Some(min), Some(value)) = (constant.min_value.as_ref().and_then(Value::as_float), value) {
+                        if let (Some(min), Some(value)) =
+                            (constant.min_value.as_ref().and_then(Value::as_float), value)
+                        {
                             if value < min {
                                 eac = 3;
                             }
                         }
-                        if let (Some(max), Some(value)) = (constant.max_value.as_ref().and_then(Value::as_float), value) {
+                        if let (Some(max), Some(value)) =
+                            (constant.max_value.as_ref().and_then(Value::as_float), value)
+                        {
                             if value > max {
                                 eac = 3;
                             }
@@ -722,6 +832,35 @@ impl GemEquipmentHandler {
 
     /// Trigger collection events, sending S6F11 for the enabled ones in a background thread.
     pub fn trigger_collection_events(&self, ceids: Vec<Id>) {
+        // check and build the events at trigger time, only sending happens in the background
+        let mut functions = Vec::new();
+        for ceid in ceids {
+            let enabled = self
+                .data()
+                .registered_collection_events
+                .get(&ceid)
+                .is_some_and(|link| link.enabled);
+            if !enabled {
+                continue;
+            }
+
+            let result = self.build_collection_event(&ceid).and_then(|reports| {
+                self.stream_function_with(
+                    6,
+                    11,
+                    vdict! {"DATAID" => 1, "CEID" => &ceid, "RPT" => reports},
+                )
+            });
+            match result {
+                Ok(function) => functions.push(function),
+                Err(err) => log::error!("failed to build collection event {ceid}: {err}"),
+            }
+        }
+
+        if functions.is_empty() {
+            return;
+        }
+
         let weak = self.weak.clone();
         let spawned = std::thread::Builder::new()
             .name("secsgem_gem_collectionEventSender".to_string())
@@ -729,25 +868,8 @@ impl GemEquipmentHandler {
                 let Some(handler) = weak.upgrade() else {
                     return;
                 };
-                for ceid in ceids {
-                    let enabled = handler
-                        .data()
-                        .registered_collection_events
-                        .get(&ceid)
-                        .is_some_and(|link| link.enabled);
-                    if !enabled {
-                        continue;
-                    }
-
-                    let result = handler.build_collection_event(&ceid).and_then(|reports| {
-                        handler.stream_function_with(6, 11, vdict! {"DATAID" => 1, "CEID" => &ceid, "RPT" => reports})
-                    });
-                    match result {
-                        Ok(function) => {
-                            handler.send_and_waitfor_response(&function);
-                        }
-                        Err(err) => log::error!("failed to build collection event {ceid}: {err}"),
-                    }
+                for function in functions {
+                    handler.send_and_waitfor_response(&function);
                 }
             });
 
@@ -770,7 +892,11 @@ impl GemEquipmentHandler {
 
             link.reports
                 .iter()
-                .filter_map(|rptid| data.registered_reports.get(rptid).map(|report| (rptid, report)))
+                .filter_map(|rptid| {
+                    data.registered_reports
+                        .get(rptid)
+                        .map(|report| (rptid, report))
+                })
                 .map(|(rptid, report)| {
                     let sources = report
                         .vars
@@ -882,11 +1008,17 @@ impl GemEquipmentHandler {
         let mut lrack = LRACK::ACK;
         for (ceid, rptids) in &events {
             let ceid = Id::from_value(ceid);
-            if !ceid.as_ref().is_some_and(|id| data.collection_events.contains(id)) {
+            if !ceid
+                .as_ref()
+                .is_some_and(|id| data.collection_events.contains(id))
+            {
                 lrack = LRACK::CEID_UNKNOWN;
             }
             for rptid in rptids {
-                if let Some(link) = ceid.as_ref().and_then(|id| data.registered_collection_events.get(id)) {
+                if let Some(link) = ceid
+                    .as_ref()
+                    .and_then(|id| data.registered_collection_events.get(id))
+                {
                     if link.reports.contains(rptid) {
                         lrack = LRACK::CEID_LINKED;
                     }
@@ -959,14 +1091,22 @@ impl GemEquipmentHandler {
             _ => Vec::new(),
         };
 
-        self.stream_function_with(6, 16, vdict! {"DATAID" => 1, "CEID" => ceid_value, "RPT" => reports})
-            .map(Some)
+        self.stream_function_with(
+            6,
+            16,
+            vdict! {"DATAID" => 1, "CEID" => ceid_value, "RPT" => reports},
+        )
+        .map(Some)
     }
 
     // ---------------------------------------------------------------- alarms
 
     fn send_alarm_report(&self, alarm: &Alarm, set: bool) -> Result<()> {
-        let alcd = if set { alarm.code | ALCD::ALARM_SET } else { alarm.code };
+        let alcd = if set {
+            alarm.code | ALCD::ALARM_SET
+        } else {
+            alarm.code
+        };
         let function = self.stream_function_with(
             5,
             1,
@@ -1039,7 +1179,11 @@ impl GemEquipmentHandler {
         let requested = ids(&self.decode(Some(message))?.get());
         let data = self.data();
 
-        let alids = if requested.is_empty() { data.alarms.keys() } else { requested };
+        let alids = if requested.is_empty() {
+            data.alarms.keys()
+        } else {
+            requested
+        };
         let result: Vec<Value> = alids
             .iter()
             .filter_map(|alid| data.alarms.get(alid))
@@ -1065,13 +1209,18 @@ impl GemEquipmentHandler {
     // ---------------------------------------------------------------- remote control
 
     fn hcack_response(&self, hcack: i64) -> Result<Option<StreamFunction>> {
-        self.stream_function_with(2, 42, vdict! {"HCACK" => hcack, "PARAMS" => Vec::<Value>::new()})
-            .map(Some)
+        self.stream_function_with(
+            2,
+            42,
+            vdict! {"HCACK" => hcack, "PARAMS" => Vec::<Value>::new()},
+        )
+        .map(Some)
     }
 
     fn on_s02f41(&self, message: &Message) -> Result<Option<StreamFunction>> {
         let function = self.decode(Some(message))?;
-        let rcmd = Id::from_value(&field(&function, "RCMD")).ok_or_else(|| Error::value("invalid RCMD"))?;
+        let rcmd = Id::from_value(&field(&function, "RCMD"))
+            .ok_or_else(|| Error::value("invalid RCMD"))?;
         let rcmd_name = rcmd.to_string();
 
         let Some(remote_command) = self.data().remote_commands.get(&rcmd).cloned() else {
@@ -1079,10 +1228,17 @@ impl GemEquipmentHandler {
             return self.hcack_response(HCACK::INVALID_COMMAND);
         };
 
-        let callback = self.rcmd_callbacks.lock().expect("callback lock").get(&rcmd_name).cloned();
+        let callback = self
+            .rcmd_callbacks
+            .lock()
+            .expect("callback lock")
+            .get(&rcmd_name)
+            .cloned();
         let callback: RemoteCommandCallback = match callback {
             Some(callback) => callback,
-            None if rcmd == RemoteCommandId::Start.into() || rcmd == RemoteCommandId::Stop.into() => {
+            None if rcmd == RemoteCommandId::Start.into()
+                || rcmd == RemoteCommandId::Stop.into() =>
+            {
                 Arc::new(move |_: &GemEquipmentHandler, _: &[(String, Value)]| {
                     log::warn!("remote command {rcmd_name} not implemented, this is required for GEM compliance");
                 })
@@ -1097,7 +1253,10 @@ impl GemEquipmentHandler {
         if let Some(param_list) = function.field("PARAMS") {
             for param in param_list.children() {
                 let name = var_field(param, "CPNAME");
-                let name = name.as_str().map(str::to_string).unwrap_or_else(|| name.to_string());
+                let name = name
+                    .as_str()
+                    .map(str::to_string)
+                    .unwrap_or_else(|| name.to_string());
                 if !remote_command.params.contains(&name) {
                     log::warn!("parameter {name} for remote command {rcmd} not available");
                     return self.hcack_response(HCACK::PARAMETER_INVALID);

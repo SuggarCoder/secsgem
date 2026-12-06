@@ -80,7 +80,11 @@ impl Dynamic {
         types
             .iter()
             .find(|typ| typ.is_preferred(value) && self.create(**typ).supports_value(value))
-            .or_else(|| types.iter().find(|typ| self.create(**typ).supports_value(value)))
+            .or_else(|| {
+                types
+                    .iter()
+                    .find(|typ| self.create(**typ).supports_value(value))
+            })
             .copied()
     }
 
@@ -93,7 +97,14 @@ impl Dynamic {
     }
 
     fn allowed_names(&self) -> String {
-        format!("[{}]", self.types.iter().map(|t| t.name()).collect::<Vec<_>>().join(", "))
+        format!(
+            "[{}]",
+            self.types
+                .iter()
+                .map(|t| t.name())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
     }
 
     /// Set the value.
@@ -106,12 +117,16 @@ impl Dynamic {
                 let var = match *var {
                     Variable::Dynamic(d) => match d.into_inner() {
                         Some(inner) => inner,
-                        None => return Err(Error::value("Can't set value from empty dynamic variable")),
+                        None => {
+                            return Err(Error::value("Can't set value from empty dynamic variable"))
+                        }
                     },
                     other => other,
                 };
 
-                let typ = var.var_type().ok_or_else(|| Error::value("Unsupported variable"))?;
+                let typ = var
+                    .var_type()
+                    .ok_or_else(|| Error::value("Unsupported variable"))?;
                 if !self.type_supported(typ) {
                     return Err(Error::value(format!(
                         "Unsupported type {} for this instance of Dynamic, allowed {}",

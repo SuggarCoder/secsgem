@@ -74,11 +74,16 @@ impl ProtocolCore {
 
     /// Get the next system id.
     pub fn next_system_counter(&self) -> u32 {
-        self.system_counter.fetch_add(1, Ordering::SeqCst).wrapping_add(1)
+        self.system_counter
+            .fetch_add(1, Ordering::SeqCst)
+            .wrapping_add(1)
     }
 
     /// Get the connection, creating it with `create` on first use.
-    pub fn connection_or_init(&self, create: impl FnOnce() -> Arc<dyn Connection>) -> &Arc<dyn Connection> {
+    pub fn connection_or_init(
+        &self,
+        create: impl FnOnce() -> Arc<dyn Connection>,
+    ) -> &Arc<dyn Connection> {
         self.connection.get_or_init(create)
     }
 
@@ -95,18 +100,27 @@ impl ProtocolCore {
     /// Create a queue receiving the response for a system id.
     pub fn create_response_queue(&self, system: u32) -> mpsc::Receiver<Message> {
         let (sender, receiver) = mpsc::channel();
-        self.response_queues.lock().expect("response queue lock").insert(system, sender);
+        self.response_queues
+            .lock()
+            .expect("response queue lock")
+            .insert(system, sender);
         receiver
     }
 
     /// Remove the response queue for a system id.
     pub fn remove_response_queue(&self, system: u32) {
-        self.response_queues.lock().expect("response queue lock").remove(&system);
+        self.response_queues
+            .lock()
+            .expect("response queue lock")
+            .remove(&system);
     }
 
     /// Check if somebody is waiting for a response with a system id.
     pub fn has_response_queue(&self, system: u32) -> bool {
-        self.response_queues.lock().expect("response queue lock").contains_key(&system)
+        self.response_queues
+            .lock()
+            .expect("response queue lock")
+            .contains_key(&system)
     }
 
     /// Pass a message to a waiting requester. Returns false if nobody waits for it.
@@ -122,8 +136,15 @@ impl ProtocolCore {
     }
 
     /// Wait for a response on a queue created with [`ProtocolCore::create_response_queue`] and remove the queue.
-    pub fn wait_response(&self, system: u32, receiver: &mpsc::Receiver<Message>, timeout: f64) -> Option<Message> {
-        let response = receiver.recv_timeout(Duration::from_secs_f64(timeout.max(0.0))).ok();
+    pub fn wait_response(
+        &self,
+        system: u32,
+        receiver: &mpsc::Receiver<Message>,
+        timeout: f64,
+    ) -> Option<Message> {
+        let response = receiver
+            .recv_timeout(Duration::from_secs_f64(timeout.max(0.0)))
+            .ok();
         self.remove_response_queue(system);
         response
     }
@@ -131,7 +152,10 @@ impl ProtocolCore {
     /// Add a block to the send queue.
     pub fn queue_send_block(&self, data: Vec<u8>) -> Arc<BlockSendInfo> {
         let info = Arc::new(BlockSendInfo::new(data));
-        self.send_queue.lock().expect("send queue lock").push_back(info.clone());
+        self.send_queue
+            .lock()
+            .expect("send queue lock")
+            .push_back(info.clone());
         info
     }
 
@@ -147,7 +171,12 @@ impl ProtocolCore {
 
     /// Fail all blocks waiting to be sent.
     pub fn fail_pending_sends(&self) {
-        let pending: Vec<_> = self.send_queue.lock().expect("send queue lock").drain(..).collect();
+        let pending: Vec<_> = self
+            .send_queue
+            .lock()
+            .expect("send queue lock")
+            .drain(..)
+            .collect();
         for info in pending {
             info.resolve(false);
         }
@@ -155,7 +184,8 @@ impl ProtocolCore {
 
     /// Fire the `message_received` event.
     pub fn fire_message_received(&self, message: Message) {
-        self.events.fire("message_received", EventData::new().with_message(message));
+        self.events
+            .fire("message_received", EventData::new().with_message(message));
     }
 }
 
@@ -171,7 +201,11 @@ pub trait Protocol: Send + Sync + 'static {
     fn disable(&self);
 
     /// Create a protocol specific message for a function.
-    fn create_message_for_function(&self, function: &StreamFunction, system: u32) -> Result<Message>;
+    fn create_message_for_function(
+        &self,
+        function: &StreamFunction,
+        system: u32,
+    ) -> Result<Message>;
 
     /// Send a message to the remote. Returns true if successful.
     fn send_message(&self, message: &Message) -> bool;
@@ -218,7 +252,8 @@ pub trait Protocol: Send + Sync + 'static {
             return None;
         }
 
-        self.core().wait_response(system, &receiver, self.settings().timeouts().t3)
+        self.core()
+            .wait_response(system, &receiver, self.settings().timeouts().t3)
     }
 
     /// Send a response function for a system id.
@@ -236,13 +271,14 @@ pub trait Protocol: Send + Sync + 'static {
 
     /// Send a function without waiting for a response.
     fn send_stream_function(&self, function: &StreamFunction) -> bool {
-        let message = match self.create_message_for_function(function, self.get_next_system_counter()) {
-            Ok(message) => message,
-            Err(err) => {
-                log::error!("Encoding message failed: {err}");
-                return false;
-            }
-        };
+        let message =
+            match self.create_message_for_function(function, self.get_next_system_counter()) {
+                Ok(message) => message,
+                Err(err) => {
+                    log::error!("Encoding message failed: {err}");
+                    return false;
+                }
+            };
         log::info!(target: COMMUNICATION_LOG, "> {message}\n{function}");
         self.send_message(&message)
     }
@@ -294,7 +330,9 @@ pub struct ProtocolDispatcher<B: Send + 'static> {
 
 impl<B: Send + 'static> Default for ProtocolDispatcher<B> {
     fn default() -> Self {
-        Self { run: Mutex::new(None) }
+        Self {
+            run: Mutex::new(None),
+        }
     }
 }
 
@@ -350,7 +388,11 @@ impl<B: Send + 'static> ProtocolDispatcher<B> {
                         if dispatcher_run.stop.load(Ordering::SeqCst) {
                             return;
                         }
-                        let block = dispatcher_run.queue.lock().expect("dispatch queue lock").pop_front();
+                        let block = dispatcher_run
+                            .queue
+                            .lock()
+                            .expect("dispatch queue lock")
+                            .pop_front();
                         let Some(block) = block else {
                             break;
                         };
@@ -386,7 +428,12 @@ impl<B: Send + 'static> ProtocolDispatcher<B> {
         run.receiver_trigger.set();
         run.dispatcher_trigger.set();
 
-        let threads: Vec<_> = run.threads.lock().expect("threads lock").drain(..).collect();
+        let threads: Vec<_> = run
+            .threads
+            .lock()
+            .expect("threads lock")
+            .drain(..)
+            .collect();
         for handle in threads {
             join_thread(handle);
         }
@@ -403,7 +450,7 @@ impl<B: Send + 'static> ProtocolDispatcher<B> {
             .lock()
             .expect("run lock")
             .as_ref()
-            .map_or(true, |run| run.stop.load(Ordering::SeqCst))
+            .is_none_or(|run| run.stop.load(Ordering::SeqCst))
     }
 
     /// Trigger the receiver thread.
@@ -416,7 +463,10 @@ impl<B: Send + 'static> ProtocolDispatcher<B> {
     /// Queue a received block for dispatching.
     pub fn queue_block(&self, block: B) {
         if let Some(run) = self.run.lock().expect("run lock").as_ref() {
-            run.queue.lock().expect("dispatch queue lock").push_back(block);
+            run.queue
+                .lock()
+                .expect("dispatch queue lock")
+                .push_back(block);
             run.dispatcher_trigger.set();
         }
     }

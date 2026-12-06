@@ -85,30 +85,38 @@ impl GemHandler {
         });
 
         let weak = handler.weak.clone();
-        handler.communication_state.on_enter(CommunicationState::WaitCra, move |_| {
-            if let Some(handler) = weak.upgrade() {
-                handler.on_state_wait_cra();
-            }
-        });
+        handler
+            .communication_state
+            .on_enter(CommunicationState::WaitCra, move |_| {
+                if let Some(handler) = weak.upgrade() {
+                    handler.on_state_wait_cra();
+                }
+            });
 
         let weak = handler.weak.clone();
-        handler.communication_state.on_enter(CommunicationState::Communicating, move |_| {
-            if let Some(handler) = weak.upgrade() {
-                handler.on_state_communicating();
-            }
-        });
+        handler
+            .communication_state
+            .on_enter(CommunicationState::Communicating, move |_| {
+                if let Some(handler) = weak.upgrade() {
+                    handler.on_state_communicating();
+                }
+            });
 
         let weak = handler.weak.clone();
-        handler.secs.register_default(1, 1, move |_, _| match weak.upgrade() {
-            Some(handler) => handler.on_s01f01().map(Some),
-            None => Ok(None),
-        });
+        handler
+            .secs
+            .register_default(1, 1, move |_, _| match weak.upgrade() {
+                Some(handler) => handler.on_s01f01().map(Some),
+                None => Ok(None),
+            });
 
         let weak = handler.weak.clone();
-        handler.secs.register_default(1, 13, move |_, _| match weak.upgrade() {
-            Some(handler) => handler.s1f14_response().map(Some),
-            None => Ok(None),
-        });
+        handler
+            .secs
+            .register_default(1, 13, move |_, _| match weak.upgrade() {
+                Some(handler) => handler.s1f14_response().map(Some),
+                None => Ok(None),
+            });
 
         handler
     }
@@ -160,12 +168,21 @@ impl GemHandler {
     /// Data for serialization/debugging.
     pub fn serialize_data(&self) -> Vec<(&'static str, String)> {
         let mut data = self.protocol().serialize_data();
-        data.push(("communicationState", self.communication_state.current_name().to_string()));
+        data.push((
+            "communicationState",
+            self.communication_state.current_name().to_string(),
+        ));
         data.push((
             "commDelayTimeout",
-            self.settings().common().establish_communication_timeout().to_string(),
+            self.settings()
+                .common()
+                .establish_communication_timeout()
+                .to_string(),
         ));
-        data.push(("reportIDCounter", self.report_id_counter.load(Ordering::SeqCst).to_string()));
+        data.push((
+            "reportIDCounter",
+            self.report_id_counter.load(Ordering::SeqCst).to_string(),
+        ));
         data
     }
 
@@ -197,7 +214,11 @@ impl GemHandler {
 
     fn s1f14_response(&self) -> Result<StreamFunction> {
         let commack = self.on_commack_requested();
-        self.stream_function_with(1, 14, vdict! {"COMMACK" => commack, "MDLN" => self.mdln_value()})
+        self.stream_function_with(
+            1,
+            14,
+            vdict! {"COMMACK" => commack, "MDLN" => self.mdln_value()},
+        )
     }
 
     fn on_message_received(&self, message: &Message) {
@@ -241,7 +262,8 @@ impl GemHandler {
     }
 
     fn on_state_communicating(&self) {
-        self.events().fire("handler_communicating", EventData::new());
+        self.events()
+            .fire("handler_communicating", EventData::new());
         let _guard = self.communicating.0.lock().expect("communicating lock");
         self.communicating.1.notify_all();
     }
@@ -270,10 +292,15 @@ impl GemHandler {
     }
 
     /// Send a process program (S7F3). Returns the ACKC7.
-    pub fn send_process_program(&self, ppid: impl Into<Value>, ppbody: impl Into<Value>) -> Result<Value> {
+    pub fn send_process_program(
+        &self,
+        ppid: impl Into<Value>,
+        ppbody: impl Into<Value>,
+    ) -> Result<Value> {
         let ppid = ppid.into();
         log::info!("Send process program {ppid}");
-        let function = self.stream_function_with(7, 3, vdict! {"PPID" => ppid, "PPBODY" => ppbody.into()})?;
+        let function =
+            self.stream_function_with(7, 3, vdict! {"PPID" => ppid, "PPBODY" => ppbody.into()})?;
         Ok(self.request(&function)?.get())
     }
 

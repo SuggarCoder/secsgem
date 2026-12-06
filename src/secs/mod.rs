@@ -1,8 +1,8 @@
 //! SECS-II message layer.
 
 pub mod data_items;
-pub mod handler;
 pub mod functions;
+pub mod handler;
 pub mod sfdl;
 mod value;
 pub mod variables;

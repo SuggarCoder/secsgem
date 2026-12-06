@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use secsgem::common::codec_jis_x_0201;
-use secsgem::common::{is_windows, BlockSendInfo, ByteQueue, Callbacks, EventData, EventProducer, EventTarget};
+use secsgem::common::{
+    is_windows, BlockSendInfo, ByteQueue, Callbacks, EventData, EventProducer, EventTarget,
+};
 use secsgem::secs::Value;
 
 // ---------------------------------------------------------------------------------------------
@@ -72,7 +74,10 @@ fn event_producer_event_repr() {
 
     producer.register("test", |_| {});
 
-    assert_eq!(format!("{:?}", producer.event("test")), "Event: 1 callbacks");
+    assert_eq!(
+        format!("{:?}", producer.event("test")),
+        "Event: 1 callbacks"
+    );
     assert_eq!(format!("{producer:?}"), "EventProducer: [\"test\"]");
 }
 
@@ -145,7 +150,9 @@ fn event_producer_fire() {
     let f1 = Arc::new(Mutex::new(Vec::new()));
     let f2 = Arc::new(Mutex::new(Vec::new()));
     for f in [f1.clone(), f2.clone()] {
-        producer.register("test", move |data| f.lock().unwrap().push(data.get("data").cloned()));
+        producer.register("test", move |data| {
+            f.lock().unwrap().push(data.get("data").cloned())
+        });
     }
 
     producer.fire("test", EventData::new().with("data", "dummydata"));
@@ -153,8 +160,14 @@ fn event_producer_fire() {
     let expected = Some(Value::from("dummydata"));
     assert_eq!(*f1.lock().unwrap(), vec![expected.clone()]);
     assert_eq!(*f2.lock().unwrap(), vec![expected.clone()]);
-    assert_eq!(*c1.events.lock().unwrap(), vec![("test".to_string(), expected.clone())]);
-    assert_eq!(*c2.events.lock().unwrap(), vec![("test".to_string(), expected)]);
+    assert_eq!(
+        *c1.events.lock().unwrap(),
+        vec![("test".to_string(), expected.clone())]
+    );
+    assert_eq!(
+        *c2.events.lock().unwrap(),
+        vec![("test".to_string(), expected)]
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -293,7 +306,11 @@ fn jis8_encode_text() {
 #[test]
 fn jis8_decode_text() {
     for (character, bytes) in char_map() {
-        assert_eq!(codec_jis_x_0201::decode(&bytes), character.to_string(), "{bytes:?}");
+        assert_eq!(
+            codec_jis_x_0201::decode(&bytes),
+            character.to_string(),
+            "{bytes:?}"
+        );
     }
 }
 

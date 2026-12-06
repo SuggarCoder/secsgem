@@ -22,7 +22,13 @@ pub struct GenericHeader {
 
 impl GenericHeader {
     /// Create a generic header.
-    pub fn new(system: u32, device_id: u16, stream: u8, function: u8, require_response: bool) -> Self {
+    pub fn new(
+        system: u32,
+        device_id: u16,
+        stream: u8,
+        function: u8,
+        require_response: bool,
+    ) -> Self {
         Self {
             system,
             device_id,

@@ -45,7 +45,9 @@ pub fn encode(text: &str) -> Result<Vec<u8>> {
         .enumerate()
         .map(|(pos, ch)| {
             encode_char(ch).ok_or_else(|| {
-                Error::Value(format!("'jis_8' codec can't encode character {ch:?} in position {pos}"))
+                Error::Value(format!(
+                    "'jis_8' codec can't encode character {ch:?} in position {pos}"
+                ))
             })
         })
         .collect()

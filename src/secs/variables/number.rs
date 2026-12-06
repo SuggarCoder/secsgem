@@ -175,7 +175,9 @@ impl Number {
         let value = value.into();
         let len = self.len();
         if index >= len {
-            return Err(Error::index(format!("list assignment index {index} out of range")));
+            return Err(Error::index(format!(
+                "list assignment index {index} out of range"
+            )));
         }
         let kind = self.kind;
         match &mut self.values {
@@ -247,9 +249,12 @@ impl Number {
     /// Check if the variable supports a value.
     pub fn supports_value(&self, value: &Value) -> bool {
         match value {
-            Value::List(items) => !self.too_long(items.len()) && items.iter().all(|item| self.check_single(item)),
+            Value::List(items) => {
+                !self.too_long(items.len()) && items.iter().all(|item| self.check_single(item))
+            }
             Value::Bytes(bytes) => {
-                !self.too_long(bytes.len()) && bytes.iter().all(|b| self.kind.int_in_range(i128::from(*b)))
+                !self.too_long(bytes.len())
+                    && bytes.iter().all(|b| self.kind.int_in_range(i128::from(*b)))
             }
             other => self.check_single(other),
         }
@@ -308,14 +313,23 @@ impl Number {
         match &value {
             Value::List(items) => {
                 if self.too_long(items.len()) {
-                    return Err(Error::value(format!("Value longer than {} chars", self.count)));
+                    return Err(Error::value(format!(
+                        "Value longer than {} chars",
+                        self.count
+                    )));
                 }
-                let converted = items.iter().map(|item| self.convert_item(item)).collect::<Result<Vec<_>>>()?;
+                let converted = items
+                    .iter()
+                    .map(|item| self.convert_item(item))
+                    .collect::<Result<Vec<_>>>()?;
                 self.store(converted);
             }
             Value::Bytes(bytes) => {
                 if self.too_long(bytes.len()) {
-                    return Err(Error::value(format!("Value longer than {} chars", self.count)));
+                    return Err(Error::value(format!(
+                        "Value longer than {} chars",
+                        self.count
+                    )));
                 }
                 let converted = bytes
                     .iter()
@@ -344,7 +358,11 @@ impl Number {
     /// Encode the variable.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let size = self.kind.byte_size();
-        let mut result = encode_item_header(self.kind.var_type().format_code(), self.len() * size, self.var_type().name())?;
+        let mut result = encode_item_header(
+            self.kind.var_type().format_code(),
+            self.len() * size,
+            self.var_type().name(),
+        )?;
 
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         match &self.values {
@@ -395,14 +413,28 @@ impl Number {
 
             let item = match self.kind {
                 NumKind::I1 => Value::Int(i128::from(i8::from_be_bytes([bytes[0]]))),
-                NumKind::I2 => Value::Int(i128::from(i16::from_be_bytes(bytes.try_into().expect("2 bytes")))),
-                NumKind::I4 => Value::Int(i128::from(i32::from_be_bytes(bytes.try_into().expect("4 bytes")))),
-                NumKind::I8 => Value::Int(i128::from(i64::from_be_bytes(bytes.try_into().expect("8 bytes")))),
+                NumKind::I2 => Value::Int(i128::from(i16::from_be_bytes(
+                    bytes.try_into().expect("2 bytes"),
+                ))),
+                NumKind::I4 => Value::Int(i128::from(i32::from_be_bytes(
+                    bytes.try_into().expect("4 bytes"),
+                ))),
+                NumKind::I8 => Value::Int(i128::from(i64::from_be_bytes(
+                    bytes.try_into().expect("8 bytes"),
+                ))),
                 NumKind::U1 => Value::Int(i128::from(bytes[0])),
-                NumKind::U2 => Value::Int(i128::from(u16::from_be_bytes(bytes.try_into().expect("2 bytes")))),
-                NumKind::U4 => Value::Int(i128::from(u32::from_be_bytes(bytes.try_into().expect("4 bytes")))),
-                NumKind::U8 => Value::Int(i128::from(u64::from_be_bytes(bytes.try_into().expect("8 bytes")))),
-                NumKind::F4 => Value::Float(f64::from(f32::from_be_bytes(bytes.try_into().expect("4 bytes")))),
+                NumKind::U2 => Value::Int(i128::from(u16::from_be_bytes(
+                    bytes.try_into().expect("2 bytes"),
+                ))),
+                NumKind::U4 => Value::Int(i128::from(u32::from_be_bytes(
+                    bytes.try_into().expect("4 bytes"),
+                ))),
+                NumKind::U8 => Value::Int(i128::from(u64::from_be_bytes(
+                    bytes.try_into().expect("8 bytes"),
+                ))),
+                NumKind::F4 => Value::Float(f64::from(f32::from_be_bytes(
+                    bytes.try_into().expect("4 bytes"),
+                ))),
                 NumKind::F8 => Value::Float(f64::from_be_bytes(bytes.try_into().expect("8 bytes"))),
             };
             result.push(item);
@@ -428,8 +460,16 @@ impl fmt::Display for Number {
         }
 
         let data = match &self.values {
-            NumValues::Int(v) => v.iter().map(ToString::to_string).collect::<Vec<_>>().join(" "),
-            NumValues::Float(v) => v.iter().map(|x| format_float(*x)).collect::<Vec<_>>().join(" "),
+            NumValues::Int(v) => v
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(" "),
+            NumValues::Float(v) => v
+                .iter()
+                .map(|x| format_float(*x))
+                .collect::<Vec<_>>()
+                .join(" "),
         };
 
         write!(f, "<{code} {data} >")

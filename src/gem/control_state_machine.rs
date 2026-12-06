@@ -54,7 +54,11 @@ impl FromStr for InitialControlState {
             "ATTEMPT_ONLINE" => Self::AttemptOnline,
             "HOST_OFFLINE" => Self::HostOffline,
             "ONLINE" => Self::Online,
-            other => return Err(Error::value(format!("Unknown initial control state {other}"))),
+            other => {
+                return Err(Error::value(format!(
+                    "Unknown initial control state {other}"
+                )))
+            }
         })
     }
 }
@@ -76,7 +80,11 @@ impl FromStr for OnlineControlState {
         Ok(match value {
             "LOCAL" => Self::Local,
             "REMOTE" => Self::Remote,
-            other => return Err(Error::value(format!("Unknown online control state {other}"))),
+            other => {
+                return Err(Error::value(format!(
+                    "Unknown online control state {other}"
+                )))
+            }
         })
     }
 }
@@ -117,16 +125,26 @@ impl Deref for ControlStateMachine {
 
 impl Default for ControlStateMachine {
     fn default() -> Self {
-        Self::new(InitialControlState::default(), OnlineControlState::default())
+        Self::new(
+            InitialControlState::default(),
+            OnlineControlState::default(),
+        )
     }
 }
 
 impl ControlStateMachine {
     /// Create the state machine in state INIT.
-    pub fn new(initial_control_state: InitialControlState, initial_online_control_state: OnlineControlState) -> Self {
+    pub fn new(
+        initial_control_state: InitialControlState,
+        initial_online_control_state: OnlineControlState,
+    ) -> Self {
         use ControlState::*;
 
-        let state = |state, name| State { state, name, parent: None };
+        let state = |state, name| State {
+            state,
+            name,
+            parent: None,
+        };
         let states = vec![
             state(Init, "INIT"),
             state(Control, "CONTROL"),
@@ -151,16 +169,32 @@ impl ControlStateMachine {
             transition("initial_attempt_online", vec![Offline], AttemptOnline),
             transition("initial_host_offline", vec![Offline], HostOffline),
             transition("switch_online", vec![EquipmentOffline], AttemptOnline),
-            transition("attempt_online_fail_equipment_offline", vec![AttemptOnline], EquipmentOffline),
-            transition("attempt_online_fail_host_offline", vec![AttemptOnline], HostOffline),
+            transition(
+                "attempt_online_fail_equipment_offline",
+                vec![AttemptOnline],
+                EquipmentOffline,
+            ),
+            transition(
+                "attempt_online_fail_host_offline",
+                vec![AttemptOnline],
+                HostOffline,
+            ),
             transition("attempt_online_success", vec![AttemptOnline], Online),
-            transition("switch_offline", vec![Online, OnlineLocal, OnlineRemote], EquipmentOffline),
+            transition(
+                "switch_offline",
+                vec![Online, OnlineLocal, OnlineRemote],
+                EquipmentOffline,
+            ),
             transition("initial_online", vec![Control], Online),
             transition("initial_online_local", vec![Online], OnlineLocal),
             transition("initial_online_remote", vec![Online], OnlineRemote),
             transition("switch_online_local", vec![OnlineRemote], OnlineLocal),
             transition("switch_online_remote", vec![OnlineLocal], OnlineRemote),
-            transition("remote_offline", vec![Online, OnlineLocal, OnlineRemote], HostOffline),
+            transition(
+                "remote_offline",
+                vec![Online, OnlineLocal, OnlineRemote],
+                HostOffline,
+            ),
             transition("remote_online", vec![HostOffline], Online),
         ];
 

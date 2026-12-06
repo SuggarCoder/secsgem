@@ -56,7 +56,9 @@ impl Clone for CommonSettings {
             device_type: self.device_type,
             streams_functions: self.streams_functions.clone(),
             device_id: self.device_id,
-            establish_communication_timeout: AtomicU64::new(self.establish_communication_timeout.load(Ordering::SeqCst)),
+            establish_communication_timeout: AtomicU64::new(
+                self.establish_communication_timeout.load(Ordering::SeqCst),
+            ),
         }
     }
 }
@@ -94,7 +96,8 @@ impl CommonSettings {
 
     /// Change the time to wait between CA requests.
     pub fn set_establish_communication_timeout(&self, value: f64) {
-        self.establish_communication_timeout.store(value.to_bits(), Ordering::SeqCst);
+        self.establish_communication_timeout
+            .store(value.to_bits(), Ordering::SeqCst);
     }
 
     /// Change the communication timeouts.
@@ -186,7 +189,10 @@ macro_rules! impl_common_settings_builder {
             }
 
             /// Set the streams/functions container.
-            pub fn with_streams_functions(mut self, value: ::std::sync::Arc<$crate::secs::StreamsFunctions>) -> Self {
+            pub fn with_streams_functions(
+                mut self,
+                value: ::std::sync::Arc<$crate::secs::StreamsFunctions>,
+            ) -> Self {
                 self.common.set_streams_functions(value);
                 self
             }

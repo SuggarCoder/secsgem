@@ -11,7 +11,9 @@ pub struct IdMap<T> {
 
 impl<T> Default for IdMap<T> {
     fn default() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            entries: Vec::new(),
+        }
     }
 }
 
@@ -37,7 +39,10 @@ impl<T> IdMap<T> {
 
     /// Get a mutable entry.
     pub fn get_mut(&mut self, id: &Id) -> Option<&mut T> {
-        self.entries.iter_mut().find(|(k, _)| k == id).map(|(_, v)| v)
+        self.entries
+            .iter_mut()
+            .find(|(k, _)| k == id)
+            .map(|(_, v)| v)
     }
 
     /// Remove an entry.
@@ -257,7 +262,12 @@ pub struct DataValue {
 
 impl DataValue {
     /// Create a data value.
-    pub fn new(dvid: impl Into<Id>, name: impl Into<String>, value_type: VarType, use_callback: bool) -> Self {
+    pub fn new(
+        dvid: impl Into<Id>,
+        name: impl Into<String>,
+        value_type: VarType,
+        use_callback: bool,
+    ) -> Self {
         Self {
             dvid: dvid.into(),
             name: name.into(),
@@ -385,7 +395,12 @@ pub struct RemoteCommand {
 
 impl RemoteCommand {
     /// Create a remote command.
-    pub fn new(rcmd: impl Into<Id>, name: impl Into<String>, params: Vec<String>, ce_finished: impl Into<Id>) -> Self {
+    pub fn new(
+        rcmd: impl Into<Id>,
+        name: impl Into<String>,
+        params: Vec<String>,
+        ce_finished: impl Into<Id>,
+    ) -> Self {
         Self {
             rcmd: rcmd.into(),
             name: name.into(),
@@ -440,7 +455,13 @@ pub struct StatusVariable {
 
 impl StatusVariable {
     /// Create a status variable.
-    pub fn new(svid: impl Into<Id>, name: impl Into<String>, unit: impl Into<String>, value_type: VarType, use_callback: bool) -> Self {
+    pub fn new(
+        svid: impl Into<Id>,
+        name: impl Into<String>,
+        unit: impl Into<String>,
+        value_type: VarType,
+        use_callback: bool,
+    ) -> Self {
         Self {
             svid: svid.into(),
             name: name.into(),

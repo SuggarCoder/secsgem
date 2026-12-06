@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use secsgem::common::{DeviceType, Settings};
 use secsgem::hsms::{
-    ConnectionState, ConnectionStateMachine, HsmsBlock, HsmsConnectMode, HsmsHeader, HsmsMessage, HsmsSType,
-    HsmsSettings,
+    ConnectionState, ConnectionStateMachine, HsmsBlock, HsmsConnectMode, HsmsHeader, HsmsMessage,
+    HsmsSType, HsmsSettings,
 };
 use secsgem::Error;
 
@@ -46,92 +46,176 @@ fn check_decode(
 
 #[test]
 fn select_req_header_encode() {
-    check_encode(HsmsHeader::select_req(123), b"\xff\xff\x00\x00\x00\x01\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::select_req(123),
+        b"\xff\xff\x00\x00\x00\x01\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn select_req_header_encode_packet() {
-    check_encode_packet(HsmsHeader::select_req(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x01\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::select_req(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x01\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn select_req_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x01\x00\x00\x00{", 0, 0, 1, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x01\x00\x00\x00{",
+        0,
+        0,
+        1,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn select_rsp_header_encode() {
-    check_encode(HsmsHeader::select_rsp(123), b"\xff\xff\x00\x00\x00\x02\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::select_rsp(123),
+        b"\xff\xff\x00\x00\x00\x02\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn select_rsp_header_encode_packet() {
-    check_encode_packet(HsmsHeader::select_rsp(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x02\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::select_rsp(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x02\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn select_rsp_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x02\x00\x00\x00{", 0, 0, 2, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x02\x00\x00\x00{",
+        0,
+        0,
+        2,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn deselect_req_header_encode() {
-    check_encode(HsmsHeader::deselect_req(123), b"\xff\xff\x00\x00\x00\x03\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::deselect_req(123),
+        b"\xff\xff\x00\x00\x00\x03\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn deselect_req_header_encode_packet() {
-    check_encode_packet(HsmsHeader::deselect_req(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x03\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::deselect_req(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x03\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn deselect_req_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x03\x00\x00\x00{", 0, 0, 3, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x03\x00\x00\x00{",
+        0,
+        0,
+        3,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn deselect_rsp_header_encode() {
-    check_encode(HsmsHeader::deselect_rsp(123), b"\xff\xff\x00\x00\x00\x04\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::deselect_rsp(123),
+        b"\xff\xff\x00\x00\x00\x04\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn deselect_rsp_header_encode_packet() {
-    check_encode_packet(HsmsHeader::deselect_rsp(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x04\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::deselect_rsp(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x04\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn deselect_rsp_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x04\x00\x00\x00{", 0, 0, 4, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x04\x00\x00\x00{",
+        0,
+        0,
+        4,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn linktest_req_header_encode() {
-    check_encode(HsmsHeader::linktest_req(123), b"\xff\xff\x00\x00\x00\x05\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::linktest_req(123),
+        b"\xff\xff\x00\x00\x00\x05\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn linktest_req_header_encode_packet() {
-    check_encode_packet(HsmsHeader::linktest_req(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x05\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::linktest_req(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x05\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn linktest_req_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x05\x00\x00\x00{", 0, 0, 5, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x05\x00\x00\x00{",
+        0,
+        0,
+        5,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn linktest_rsp_header_encode() {
-    check_encode(HsmsHeader::linktest_rsp(123), b"\xff\xff\x00\x00\x00\x06\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::linktest_rsp(123),
+        b"\xff\xff\x00\x00\x00\x06\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn linktest_rsp_header_encode_packet() {
-    check_encode_packet(HsmsHeader::linktest_rsp(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x06\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::linktest_rsp(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x06\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn linktest_rsp_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x06\x00\x00\x00{", 0, 0, 6, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\x06\x00\x00\x00{",
+        0,
+        0,
+        6,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
@@ -152,27 +236,52 @@ fn reject_req_header_encode_packet() {
 
 #[test]
 fn reject_req_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x01\x01\x00\x07\x00\x00\x00{", 1, 1, 7, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x01\x01\x00\x07\x00\x00\x00{",
+        1,
+        1,
+        7,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn separate_req_header_encode() {
-    check_encode(HsmsHeader::separate_req(123), b"\xff\xff\x00\x00\x00\t\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::separate_req(123),
+        b"\xff\xff\x00\x00\x00\t\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn separate_req_header_encode_packet() {
-    check_encode_packet(HsmsHeader::separate_req(123), b"\x00\x00\x00\n\xff\xff\x00\x00\x00\t\x00\x00\x00{");
+    check_encode_packet(
+        HsmsHeader::separate_req(123),
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\t\x00\x00\x00{",
+    );
 }
 
 #[test]
 fn separate_req_header_decode() {
-    check_decode(b"\x00\x00\x00\n\xff\xff\x00\x00\x00\t\x00\x00\x00{", 0, 0, 9, false, 123, 0xFFFF);
+    check_decode(
+        b"\x00\x00\x00\n\xff\xff\x00\x00\x00\t\x00\x00\x00{",
+        0,
+        0,
+        9,
+        false,
+        123,
+        0xFFFF,
+    );
 }
 
 #[test]
 fn stream_function_header_encode() {
-    check_encode(HsmsHeader::stream_function(123, 1, 1, true, 100), b"\x00d\x81\x01\x00\x00\x00\x00\x00{");
+    check_encode(
+        HsmsHeader::stream_function(123, 1, 1, true, 100),
+        b"\x00d\x81\x01\x00\x00\x00\x00\x00{",
+    );
 }
 
 #[test]
@@ -185,7 +294,15 @@ fn stream_function_header_encode_packet() {
 
 #[test]
 fn stream_function_header_decode() {
-    check_decode(b"\x00\x00\x00\n\x00d\x81\x01\x00\x00\x00\x00\x00{", 1, 1, 0, true, 123, 100);
+    check_decode(
+        b"\x00\x00\x00\n\x00d\x81\x01\x00\x00\x00\x00\x00{",
+        1,
+        1,
+        0,
+        true,
+        123,
+        100,
+    );
 }
 
 #[test]
@@ -328,7 +445,10 @@ fn state_transitions() {
         match expected_destination {
             None => {
                 let err = perform(&csm, transition).unwrap_err();
-                assert!(matches!(err, Error::WrongSourceState { .. }), "{transition} from {source:?}");
+                assert!(
+                    matches!(err, Error::WrongSourceState { .. }),
+                    "{transition} from {source:?}"
+                );
                 assert_eq!(err.to_string(), exception_text);
                 assert_eq!(csm.current(), source);
             }

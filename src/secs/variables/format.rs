@@ -56,7 +56,12 @@ impl ItemSpec {
     /// Format string of the item, see the Python `get_format` implementation.
     pub fn get_format(&self, showname: bool) -> String {
         let name = if showname { self.name.as_str() } else { "DATA" };
-        let types = self.types.iter().map(|t| t.text_code()).collect::<Vec<_>>().join("/");
+        let types = self
+            .types
+            .iter()
+            .map(|t| t.text_code())
+            .collect::<Vec<_>>()
+            .join("/");
 
         if self.count > 0 {
             format!("{name}: {types}[{}]", self.count)
@@ -118,7 +123,9 @@ impl DataFormat {
     /// Name of a list format (the list name or "DATA").
     fn list_name(&self) -> String {
         match self {
-            DataFormat::List { name: Some(name), .. } => name.clone(),
+            DataFormat::List {
+                name: Some(name), ..
+            } => name.clone(),
             DataFormat::Item(spec) => spec.name.clone(),
             _ => "DATA".to_string(),
         }
@@ -152,7 +159,9 @@ fn array_format(item: &DataFormat, showname: bool) -> String {
 
     let body = match item {
         DataFormat::List { .. } => list_format(item, false),
-        DataFormat::Array(inner) => list_format(&DataFormat::list(None, vec![(**inner).clone()]), false),
+        DataFormat::Array(inner) => {
+            list_format(&DataFormat::list(None, vec![(**inner).clone()]), false)
+        }
         DataFormat::Item(spec) => spec.get_format(!showname),
     };
 

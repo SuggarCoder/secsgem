@@ -8,7 +8,9 @@ use std::time::Duration;
 use common::*;
 use secsgem::common::{Message, Protocol};
 use secsgem::gem::{CommunicationState, GemHostHandler};
-use secsgem::secs::data_items::{ACKC5, ACKC7, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK, OFLACK, ONLACK};
+use secsgem::secs::data_items::{
+    ACKC5, ACKC7, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK, OFLACK, ONLACK,
+};
 use secsgem::secs::{StreamFunction, Value};
 use secsgem::{vdict, vlist};
 
@@ -23,7 +25,8 @@ fn spawn<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> mpsc::Rec
 
 /// Wait for a thread started with [`spawn`] to finish (like `join(timeout)` + `assertFalse(is_alive())`).
 fn join<T>(rx: mpsc::Receiver<T>, timeout: u64) -> T {
-    rx.recv_timeout(Duration::from_secs(timeout)).expect("thread did not finish")
+    rx.recv_timeout(Duration::from_secs(timeout))
+        .expect("thread did not finish")
 }
 
 /// Test fixture (setUp / tearDown).
@@ -42,7 +45,9 @@ impl Fixture {
     }
 
     fn create(&self, stream: u8, function: u8, value: impl Into<Value>) -> StreamFunction {
-        self.client.stream_function_with(stream, function, value).unwrap()
+        self.client
+            .stream_function_with(stream, function, value)
+            .unwrap()
     }
 
     fn decode(&self, packet: &Message) -> StreamFunction {
@@ -89,7 +94,9 @@ macro_rules! gem_handler_passive_group {
             let packet = t.protocol.expect_function(13).expect("S1F13");
 
             t.protocol.simulate_function(
-                &t.client.stream_function_with(1, 14, secsgem::vlist![0]).unwrap(),
+                &t.client
+                    .stream_function_with(1, 14, secsgem::vlist![0])
+                    .unwrap(),
                 packet.header.system(),
             );
         }
@@ -106,15 +113,24 @@ macro_rules! gem_handler_passive_group {
         fn enable_disable() {
             let t = Fixture::new();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::NotCommunicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::NotCommunicating
+            );
 
             t.client.disable();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Disabled);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Disabled
+            );
 
             t.client.enable();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::NotCommunicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::NotCommunicating
+            );
         }
 
         #[test]
@@ -122,7 +138,10 @@ macro_rules! gem_handler_passive_group {
             let t = Fixture::new();
             t.protocol.simulate_connect();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
         }
 
         #[test]
@@ -130,7 +149,10 @@ macro_rules! gem_handler_passive_group {
             let t = Fixture::new();
             t.protocol.simulate_connect();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             let message = t.protocol.expect_function(13).expect("S1F13");
 
@@ -138,14 +160,22 @@ macro_rules! gem_handler_passive_group {
             assert_eq!(message.header.stream(), 0x01);
             assert_eq!(message.header.function(), 0x0d);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             t.protocol.simulate_function(
-                &t.client.stream_function_with(1, 14, secsgem::vlist![0]).unwrap(),
+                &t.client
+                    .stream_function_with(1, 14, secsgem::vlist![0])
+                    .unwrap(),
                 message.header.system(),
             );
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
         }
 
         #[test]
@@ -153,7 +183,10 @@ macro_rules! gem_handler_passive_group {
             let t = Fixture::new();
             t.protocol.simulate_connect();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             let s01f13_received = t.protocol.expect_function(13).expect("S1F13");
 
@@ -161,13 +194,19 @@ macro_rules! gem_handler_passive_group {
             assert_eq!(s01f13_received.header.stream(), 0x01);
             assert_eq!(s01f13_received.header.function(), 0x0d);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             let system_id = 1;
             t.protocol
                 .simulate_function(&t.client.stream_function(1, 13).unwrap(), system_id);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
 
             let packet = t.protocol.expect_system(system_id).expect("S1F14");
 
@@ -175,14 +214,22 @@ macro_rules! gem_handler_passive_group {
             assert_eq!(packet.header.stream(), 0x01);
             assert_eq!(packet.header.function(), 0x0e);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
 
             t.protocol.simulate_function(
-                &t.client.stream_function_with(1, 14, secsgem::vlist![0]).unwrap(),
+                &t.client
+                    .stream_function_with(1, 14, secsgem::vlist![0])
+                    .unwrap(),
                 s01f13_received.header.system(),
             );
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
         }
 
         #[test]
@@ -191,7 +238,8 @@ macro_rules! gem_handler_passive_group {
             establish_communication(&t);
 
             let system_id = 1;
-            t.protocol.simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
+            t.protocol
+                .simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
 
             let message = t.protocol.expect_system(system_id).expect("S1F2");
 
@@ -206,7 +254,8 @@ macro_rules! gem_handler_passive_group {
             establish_communication(&t);
 
             let system_id = 1;
-            t.protocol.simulate_function(&t.client.stream_function(1, 13).unwrap(), system_id);
+            t.protocol
+                .simulate_function(&t.client.stream_function(1, 13).unwrap(), system_id);
 
             let message = t.protocol.expect_system(system_id).expect("S1F14");
 
@@ -255,7 +304,10 @@ macro_rules! gem_handler_passive_group {
                 message.header.system(),
             );
 
-            assert_eq!(join(thread, 10).unwrap(), secsgem::secs::data_items::ACKC7::ACCEPTED);
+            assert_eq!(
+                join(thread, 10).unwrap(),
+                secsgem::secs::data_items::ACKC7::ACCEPTED
+            );
 
             assert_eq!(message.header.device_id(), 0x0);
             assert_eq!(message.header.stream(), 7);
@@ -282,7 +334,11 @@ macro_rules! gem_handler_passive_group {
 
             t.protocol.simulate_function(
                 &t.client
-                    .stream_function_with(7, 6, secsgem::vdict! {"PPID" => ppid, "PPBODY" => ppbody})
+                    .stream_function_with(
+                        7,
+                        6,
+                        secsgem::vdict! {"PPID" => ppid, "PPBODY" => ppbody},
+                    )
                     .unwrap(),
                 message.header.system(),
             );
@@ -320,7 +376,8 @@ fn clear_collection_events() {
     assert_eq!(function.field("CEED").unwrap().get(), false);
     assert_eq!(function.field("CEID").unwrap().get(), vlist![]);
 
-    t.protocol.simulate_function(&t.create(2, 38, ERACK::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 38, ERACK::ACCEPTED), packet.header.system());
 
     let packet = t.protocol.expect_function(33).expect("S2F33");
     assert_header(&packet, 2, 33);
@@ -329,23 +386,28 @@ fn clear_collection_events() {
     assert_eq!(function.field("DATAID").unwrap().get(), 0);
     assert_eq!(function.field("DATA").unwrap().get(), vlist![]);
 
-    t.protocol.simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
 
     join(thread, 1).unwrap();
 }
 
 fn subscribe_collection_event(t: &Fixture, ceid: i64, dvs: Vec<Value>, report_id: i64) {
     let client = t.client.clone();
-    let thread = spawn(move || client.subscribe_collection_event(ceid, dvs, Some(Value::from(report_id))));
+    let thread =
+        spawn(move || client.subscribe_collection_event(ceid, dvs, Some(Value::from(report_id))));
 
     let packet = t.protocol.expect_function(33).expect("S2F33");
-    t.protocol.simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
 
     let packet = t.protocol.expect_function(35).expect("S2F35");
-    t.protocol.simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
 
     let packet = t.protocol.expect_function(37).expect("S2F37");
-    t.protocol.simulate_function(&t.create(2, 38, ERACK::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 38, ERACK::ACCEPTED), packet.header.system());
 
     join(thread, 1).unwrap();
 }
@@ -356,7 +418,9 @@ fn subscribe_collection_event_test() {
     establish_communication(&t);
 
     let client = t.client.clone();
-    let thread = spawn(move || client.subscribe_collection_event(10, vec![Value::from(20)], Some(Value::from(30))));
+    let thread = spawn(move || {
+        client.subscribe_collection_event(10, vec![Value::from(20)], Some(Value::from(30)))
+    });
 
     let packet = t.protocol.expect_function(33).expect("S2F33");
     assert_header(&packet, 2, 33);
@@ -366,7 +430,8 @@ fn subscribe_collection_event_test() {
     assert_eq!(path(&function, &["DATA", "0", "RPTID"]), 30);
     assert_eq!(path(&function, &["DATA", "0", "VID", "0"]), 20);
 
-    t.protocol.simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
 
     let packet = t.protocol.expect_function(35).expect("S2F35");
     assert_header(&packet, 2, 35);
@@ -376,7 +441,8 @@ fn subscribe_collection_event_test() {
     assert_eq!(path(&function, &["DATA", "0", "CEID"]), 10);
     assert_eq!(path(&function, &["DATA", "0", "RPTID", "0"]), 30);
 
-    t.protocol.simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
 
     let packet = t.protocol.expect_function(37).expect("S2F37");
     assert_header(&packet, 2, 37);
@@ -385,7 +451,8 @@ fn subscribe_collection_event_test() {
     assert_eq!(path(&function, &["CEED"]), true);
     assert_eq!(path(&function, &["CEID", "0"]), 10);
 
-    t.protocol.simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
 
     join(thread, 1).unwrap();
 }
@@ -407,7 +474,8 @@ fn subscribe_collection_event_without_report_id() {
 
     let rptid = path(&function, &["DATA", "0", "RPTID"]);
 
-    t.protocol.simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 34, DRACK::ACK), packet.header.system());
 
     let packet = t.protocol.expect_function(35).expect("S2F35");
     assert_header(&packet, 2, 35);
@@ -417,7 +485,8 @@ fn subscribe_collection_event_without_report_id() {
     assert_eq!(path(&function, &["DATA", "0", "CEID"]), 10);
     assert_eq!(path(&function, &["DATA", "0", "RPTID", "0"]), rptid);
 
-    t.protocol.simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
 
     let packet = t.protocol.expect_function(37).expect("S2F37");
     assert_header(&packet, 2, 37);
@@ -426,7 +495,8 @@ fn subscribe_collection_event_without_report_id() {
     assert_eq!(path(&function, &["CEED"]), true);
     assert_eq!(path(&function, &["CEID", "0"]), 10);
 
-    t.protocol.simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 36, LRACK::ACK), packet.header.system());
 
     join(thread, 1).unwrap();
 }
@@ -455,10 +525,14 @@ fn send_remote_command(params: Vec<(Value, Value)>) {
             vdict! {"CPNAME" => "PARAM2", "CPACK" => CPACK::CPVAL_ILLEGAL_FORMAT}
         ]
     };
-    t.protocol.simulate_function(&t.create(2, 42, packetdata), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(2, 42, packetdata), packet.header.system());
 
     let response = join(thread, 1).unwrap();
-    assert_eq!(response.field("HCACK").unwrap().get(), HCACK::INVALID_COMMAND);
+    assert_eq!(
+        response.field("HCACK").unwrap().get(),
+        HCACK::INVALID_COMMAND
+    );
 }
 
 #[test]
@@ -467,7 +541,12 @@ fn send_remote_command_dict() {
     let Value::Dict(params) = params else {
         unreachable!()
     };
-    send_remote_command(params.into_iter().map(|(k, v)| (Value::from(k), v)).collect());
+    send_remote_command(
+        params
+            .into_iter()
+            .map(|(k, v)| (Value::from(k), v))
+            .collect(),
+    );
 }
 
 #[test]
@@ -484,7 +563,8 @@ fn delete_process_programs() {
     establish_communication(&t);
 
     let client = t.client.clone();
-    let thread = spawn(move || client.delete_process_programs(vec![Value::from("PP1"), Value::from("PP2")]));
+    let thread =
+        spawn(move || client.delete_process_programs(vec![Value::from("PP1"), Value::from("PP2")]));
 
     let packet = t.protocol.expect_function(17).expect("S7F17");
     assert_header(&packet, 7, 17);
@@ -493,7 +573,8 @@ fn delete_process_programs() {
     assert_eq!(function.at(0).unwrap().get(), "PP1");
     assert_eq!(function.at(1).unwrap().get(), "PP2");
 
-    t.protocol.simulate_function(&t.create(7, 18, ACKC7::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(7, 18, ACKC7::ACCEPTED), packet.header.system());
 
     assert_eq!(join(thread, 1).unwrap(), ACKC7::ACCEPTED);
 }
@@ -509,7 +590,10 @@ fn get_process_program_list() {
     let packet = t.protocol.expect_function(19).expect("S7F19");
     assert_header(&packet, 7, 19);
 
-    t.protocol.simulate_function(&t.create(7, 20, vlist!["PP1", "PP2"]), packet.header.system());
+    t.protocol.simulate_function(
+        &t.create(7, 20, vlist!["PP1", "PP2"]),
+        packet.header.system(),
+    );
 
     assert_eq!(join(thread, 1).unwrap(), vlist!["PP1", "PP2"]);
 }
@@ -525,7 +609,8 @@ fn go_online() {
     let packet = t.protocol.expect_function(17).expect("S1F17");
     assert_header(&packet, 1, 17);
 
-    t.protocol.simulate_function(&t.create(1, 18, ONLACK::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(1, 18, ONLACK::ACCEPTED), packet.header.system());
 
     assert_eq!(join(thread, 1).unwrap(), ONLACK::ACCEPTED);
 }
@@ -541,7 +626,8 @@ fn go_offline() {
     let packet = t.protocol.expect_function(15).expect("S1F15");
     assert_header(&packet, 1, 15);
 
-    t.protocol.simulate_function(&t.create(1, 16, OFLACK::ACK), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(1, 16, OFLACK::ACK), packet.header.system());
 
     assert_eq!(join(thread, 1).unwrap(), OFLACK::ACK);
 }
@@ -561,7 +647,8 @@ fn enable_alarm() {
     assert_eq!(function.field("ALED").unwrap().get(), ALED::ENABLE);
     assert_eq!(function.field("ALID").unwrap().get(), 25);
 
-    t.protocol.simulate_function(&t.create(5, 4, ACKC5::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(5, 4, ACKC5::ACCEPTED), packet.header.system());
 
     assert_eq!(join(thread, 1).unwrap(), ACKC5::ACCEPTED);
 }
@@ -581,7 +668,8 @@ fn disable_alarm() {
     assert_eq!(function.field("ALED").unwrap().get(), ALED::DISABLE);
     assert_eq!(function.field("ALID").unwrap().get(), 25);
 
-    t.protocol.simulate_function(&t.create(5, 4, ACKC5::ACCEPTED), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(5, 4, ACKC5::ACCEPTED), packet.header.system());
 
     assert_eq!(join(thread, 1).unwrap(), ACKC5::ACCEPTED);
 }
@@ -600,7 +688,8 @@ fn list_alarms_all() {
     let function = t.decode(&packet);
     assert_eq!(function.get(), vlist![]);
 
-    t.protocol.simulate_function(&t.create(5, 6, vlist![]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(5, 6, vlist![]), packet.header.system());
 
     join(thread, 1).unwrap();
 }
@@ -620,7 +709,11 @@ fn list_alarm_single() {
     assert_eq!(function.get(), vlist![25]);
 
     t.protocol.simulate_function(
-        &t.create(5, 6, vlist![vdict! {"ALCD" => 0, "ALID" => 25, "ALTX" => "sampleText"}]),
+        &t.create(
+            5,
+            6,
+            vlist![vdict! {"ALCD" => 0, "ALID" => 25, "ALTX" => "sampleText"}],
+        ),
         packet.header.system(),
     );
 
@@ -638,7 +731,8 @@ fn list_alarms_enabled() {
     let packet = t.protocol.expect_function(7).expect("S5F7");
     assert_header(&packet, 5, 7);
 
-    t.protocol.simulate_function(&t.create(5, 8, vlist![]), packet.header.system());
+    t.protocol
+        .simulate_function(&t.create(5, 8, vlist![]), packet.header.system());
 
     join(thread, 1).unwrap();
 }
@@ -671,8 +765,10 @@ fn receive_terminal() {
     establish_communication(&t);
 
     let system_id = t.protocol.get_next_system_counter();
-    t.protocol
-        .simulate_function(&t.create(10, 1, vdict! {"TID" => 1, "TEXT" => "HALLO"}), system_id);
+    t.protocol.simulate_function(
+        &t.create(10, 1, vdict! {"TID" => 1, "TEXT" => "HALLO"}),
+        system_id,
+    );
 
     let packet = t.protocol.expect_system(system_id).expect("S10F2");
     assert_header(&packet, 10, 2);

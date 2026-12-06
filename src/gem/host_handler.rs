@@ -55,20 +55,29 @@ impl GemHostHandler {
         });
 
         let weak = handler.weak.clone();
-        handler.gem.secs().register_default(5, 1, move |_, message| match weak.upgrade() {
-            Some(handler) => handler.on_s05f01(message).map(Some),
-            None => Ok(None),
-        });
+        handler
+            .gem
+            .secs()
+            .register_default(5, 1, move |_, message| match weak.upgrade() {
+                Some(handler) => handler.on_s05f01(message).map(Some),
+                None => Ok(None),
+            });
         let weak = handler.weak.clone();
-        handler.gem.secs().register_default(6, 11, move |_, message| match weak.upgrade() {
-            Some(handler) => handler.on_s06f11(message).map(Some),
-            None => Ok(None),
-        });
+        handler
+            .gem
+            .secs()
+            .register_default(6, 11, move |_, message| match weak.upgrade() {
+                Some(handler) => handler.on_s06f11(message).map(Some),
+                None => Ok(None),
+            });
         let weak = handler.weak.clone();
-        handler.gem.secs().register_default(10, 1, move |_, message| match weak.upgrade() {
-            Some(handler) => handler.on_s10f01(message).map(Some),
-            None => Ok(None),
-        });
+        handler
+            .gem
+            .secs()
+            .register_default(10, 1, move |_, message| match weak.upgrade() {
+                Some(handler) => handler.on_s10f01(message).map(Some),
+                None => Ok(None),
+            });
 
         handler
     }
@@ -80,23 +89,35 @@ impl GemHostHandler {
 
     /// Subscribed reports (report id → data value ids).
     pub fn report_subscriptions(&self) -> BTreeMap<Id, Vec<Value>> {
-        self.report_subscriptions.lock().expect("subscription lock").clone()
+        self.report_subscriptions
+            .lock()
+            .expect("subscription lock")
+            .clone()
     }
 
     /// Set the callback for received alarms (default: accept).
-    pub fn set_alarm_callback(&self, callback: impl Fn(&GemHostHandler, &Value, &Value, &Value) -> i64 + Send + Sync + 'static) {
+    pub fn set_alarm_callback(
+        &self,
+        callback: impl Fn(&GemHostHandler, &Value, &Value, &Value) -> i64 + Send + Sync + 'static,
+    ) {
         *self.alarm_callback.lock().expect("callback lock") = Some(Arc::new(callback));
     }
 
     /// Set the callback for received terminal messages (default: accept).
-    pub fn set_terminal_callback(&self, callback: impl Fn(&GemHostHandler, &Value, &Value) -> i64 + Send + Sync + 'static) {
+    pub fn set_terminal_callback(
+        &self,
+        callback: impl Fn(&GemHostHandler, &Value, &Value) -> i64 + Send + Sync + 'static,
+    ) {
         *self.terminal_callback.lock().expect("callback lock") = Some(Arc::new(callback));
     }
 
     /// Clear all collection events and reports on the equipment.
     pub fn clear_collection_events(&self) -> Result<()> {
         log::info!("Clearing collection events");
-        self.report_subscriptions.lock().expect("subscription lock").clear();
+        self.report_subscriptions
+            .lock()
+            .expect("subscription lock")
+            .clear();
         self.disable_ceids()?;
         self.disable_ceid_reports()?;
         Ok(())
@@ -105,12 +126,18 @@ impl GemHostHandler {
     /// Subscribe a collection event with a report of data values.
     ///
     /// If no report id is given, one is generated.
-    pub fn subscribe_collection_event(&self, ceid: impl Into<Value>, dvs: Vec<Value>, report_id: Option<Value>) -> Result<()> {
+    pub fn subscribe_collection_event(
+        &self,
+        ceid: impl Into<Value>,
+        dvs: Vec<Value>,
+        report_id: Option<Value>,
+    ) -> Result<()> {
         let ceid = ceid.into();
         log::info!("Subscribing to collection event {ceid}");
 
         let report_id = report_id.unwrap_or_else(|| Value::from(self.gem.next_report_id()));
-        let report_key = Id::from_value(&report_id).ok_or_else(|| Error::value("invalid report id"))?;
+        let report_key =
+            Id::from_value(&report_id).ok_or_else(|| Error::value("invalid report id"))?;
         self.report_subscriptions
             .lock()
             .expect("subscription lock")
@@ -128,15 +155,21 @@ impl GemHostHandler {
             vdict! {"DATAID" => 0, "DATA" => vlist![vdict! {"CEID" => ceid.clone(), "RPTID" => vlist![report_id]}]},
         )?);
 
-        self.send_and_waitfor_response(
-            &self.stream_function_with(2, 37, vdict! {"CEED" => true, "CEID" => vlist![ceid]})?,
-        );
+        self.send_and_waitfor_response(&self.stream_function_with(
+            2,
+            37,
+            vdict! {"CEED" => true, "CEID" => vlist![ceid]},
+        )?);
 
         Ok(())
     }
 
     /// Send a remote command with parameters (name, value pairs).
-    pub fn send_remote_command(&self, rcmd: impl Into<Value>, params: Vec<(Value, Value)>) -> Result<StreamFunction> {
+    pub fn send_remote_command(
+        &self,
+        rcmd: impl Into<Value>,
+        params: Vec<(Value, Value)>,
+    ) -> Result<StreamFunction> {
         let rcmd = rcmd.into();
         log::info!("Send RCMD {rcmd}");
 
@@ -145,13 +178,19 @@ impl GemHostHandler {
             .map(|(name, value)| vdict! {"CPNAME" => name, "CPVAL" => value})
             .collect();
 
-        self.request(&self.stream_function_with(2, 41, vdict! {"RCMD" => rcmd, "PARAMS" => params})?)
+        self.request(&self.stream_function_with(
+            2,
+            41,
+            vdict! {"RCMD" => rcmd, "PARAMS" => params},
+        )?)
     }
 
     /// Delete process programs (all if empty). Returns the ACKC7.
     pub fn delete_process_programs(&self, ppids: Vec<Value>) -> Result<Value> {
         log::info!("Delete process programs {}", Value::List(ppids.clone()));
-        Ok(self.request(&self.stream_function_with(7, 17, ppids)?)?.get())
+        Ok(self
+            .request(&self.stream_function_with(7, 17, ppids)?)?
+            .get())
     }
 
     /// Get the list of process programs.
@@ -177,7 +216,11 @@ impl GemHostHandler {
         let alid = alid.into();
         log::info!("Enable alarm {alid}");
         Ok(self
-            .request(&self.stream_function_with(5, 3, vdict! {"ALED" => ALED::ENABLE, "ALID" => alid})?)?
+            .request(&self.stream_function_with(
+                5,
+                3,
+                vdict! {"ALED" => ALED::ENABLE, "ALID" => alid},
+            )?)?
             .get())
     }
 
@@ -186,7 +229,11 @@ impl GemHostHandler {
         let alid = alid.into();
         log::info!("Disable alarm {alid}");
         Ok(self
-            .request(&self.stream_function_with(5, 3, vdict! {"ALED" => ALED::DISABLE, "ALID" => alid})?)?
+            .request(&self.stream_function_with(
+                5,
+                3,
+                vdict! {"ALED" => ALED::DISABLE, "ALID" => alid},
+            )?)?
             .get())
     }
 
@@ -197,7 +244,9 @@ impl GemHostHandler {
         } else {
             log::info!("List alarms {}", Value::List(alids.clone()));
         }
-        Ok(self.request(&self.stream_function_with(5, 5, alids)?)?.get())
+        Ok(self
+            .request(&self.stream_function_with(5, 5, alids)?)?
+            .get())
     }
 
     /// List enabled alarms.
@@ -224,7 +273,10 @@ impl GemHostHandler {
 
         self.events().fire(
             "alarm_received",
-            EventData::new().with("code", alcd).with("alid", alid).with("text", altx),
+            EventData::new()
+                .with("code", alcd)
+                .with("alid", alid)
+                .with("text", altx),
         );
 
         self.stream_function_with(5, 2, result)
@@ -236,11 +288,20 @@ impl GemHostHandler {
 
         if let Some(reports) = function.field("RPT") {
             for report in reports.children() {
-                let rptid = report.field("RPTID").map(|v| v.get()).unwrap_or(Value::None);
+                let rptid = report
+                    .field("RPTID")
+                    .map(|v| v.get())
+                    .unwrap_or(Value::None);
                 let report_values = report.field("V").map(|v| v.get()).unwrap_or(Value::None);
 
                 let dvs = Id::from_value(&rptid)
-                    .and_then(|id| self.report_subscriptions.lock().expect("subscription lock").get(&id).cloned())
+                    .and_then(|id| {
+                        self.report_subscriptions
+                            .lock()
+                            .expect("subscription lock")
+                            .get(&id)
+                            .cloned()
+                    })
                     .ok_or_else(|| Error::key(format!("unknown report {rptid}")))?;
 
                 let values: Vec<Value> = dvs
@@ -269,7 +330,11 @@ impl GemHostHandler {
         let tid = Self::field(&s10f1, "TID");
         let text = Self::field(&s10f1, "TEXT");
 
-        let callback = self.terminal_callback.lock().expect("callback lock").clone();
+        let callback = self
+            .terminal_callback
+            .lock()
+            .expect("callback lock")
+            .clone();
         let result = match callback {
             Some(callback) => callback(self, &tid, &text),
             None => ACKC10::ACCEPTED,

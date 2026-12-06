@@ -61,22 +61,54 @@ impl ConnectionStateMachine {
         use ConnectionState::*;
 
         let states = vec![
-            State { state: NotConnected, name: "NOT_CONNECTED", parent: None },
-            State { state: Connected, name: "CONNECTED", parent: None },
-            State { state: ConnectedNotSelected, name: "CONNECTED_NOT_SELECTED", parent: Some(Connected) },
-            State { state: ConnectedSelected, name: "CONNECTED_SELECTED", parent: Some(Connected) },
+            State {
+                state: NotConnected,
+                name: "NOT_CONNECTED",
+                parent: None,
+            },
+            State {
+                state: Connected,
+                name: "CONNECTED",
+                parent: None,
+            },
+            State {
+                state: ConnectedNotSelected,
+                name: "CONNECTED_NOT_SELECTED",
+                parent: Some(Connected),
+            },
+            State {
+                state: ConnectedSelected,
+                name: "CONNECTED_SELECTED",
+                parent: Some(Connected),
+            },
         ];
 
         let transitions = vec![
-            Transition { name: "connect", sources: vec![NotConnected], destination: ConnectedNotSelected },
+            Transition {
+                name: "connect",
+                sources: vec![NotConnected],
+                destination: ConnectedNotSelected,
+            },
             Transition {
                 name: "disconnect",
                 sources: vec![ConnectedNotSelected, ConnectedSelected],
                 destination: NotConnected,
             },
-            Transition { name: "select", sources: vec![ConnectedNotSelected], destination: ConnectedSelected },
-            Transition { name: "deselect", sources: vec![ConnectedSelected], destination: ConnectedNotSelected },
-            Transition { name: "timeoutT7", sources: vec![ConnectedNotSelected], destination: NotConnected },
+            Transition {
+                name: "select",
+                sources: vec![ConnectedNotSelected],
+                destination: ConnectedSelected,
+            },
+            Transition {
+                name: "deselect",
+                sources: vec![ConnectedSelected],
+                destination: ConnectedNotSelected,
+            },
+            Transition {
+                name: "timeoutT7",
+                sources: vec![ConnectedNotSelected],
+                destination: NotConnected,
+            },
         ];
 
         Self {

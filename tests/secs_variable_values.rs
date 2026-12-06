@@ -15,7 +15,11 @@ struct Case {
 }
 
 fn c(length: i64, value: Value, result: Value) -> Case {
-    Case { length, value, result }
+    Case {
+        length,
+        value,
+        result,
+    }
 }
 
 #[allow(non_snake_case)]
@@ -73,7 +77,13 @@ fn good_assignment(typ: VarType, cases: Vec<Case>) {
             )),
         }
     }
-    assert!(failures.is_empty(), "{} of {} failures:\n{}", failures.len(), cases.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} failures:\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n")
+    );
 }
 
 /// Python `badAssignmentCheck`: `set(VALUE)` raises `ValueError` or `TypeError`.
@@ -95,7 +105,13 @@ fn bad_assignment(typ: VarType, cases: Vec<Case>) {
             )),
         }
     }
-    assert!(failures.is_empty(), "{} of {} failures:\n{}", failures.len(), cases.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} failures:\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n")
+    );
 }
 
 /// Python `goodSupportedCheck`: `supports_value(VALUE)` is true.
@@ -103,9 +119,20 @@ fn good_supported(typ: VarType, cases: Vec<Case>) {
     let failures: Vec<String> = cases
         .iter()
         .filter(|case| !create(typ, case.length).supports_value(&case.value))
-        .map(|case| format!("{typ} (count={}) supports_value({}) is false", case.length, case.value))
+        .map(|case| {
+            format!(
+                "{typ} (count={}) supports_value({}) is false",
+                case.length, case.value
+            )
+        })
         .collect();
-    assert!(failures.is_empty(), "{} of {} failures:\n{}", failures.len(), cases.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} failures:\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n")
+    );
 }
 
 /// Python `badSupportedCheck`: `supports_value(VALUE)` is false.
@@ -113,9 +140,20 @@ fn bad_supported(typ: VarType, cases: Vec<Case>) {
     let failures: Vec<String> = cases
         .iter()
         .filter(|case| create(typ, case.length).supports_value(&case.value))
-        .map(|case| format!("{typ} (count={}) supports_value({}) is true", case.length, case.value))
+        .map(|case| {
+            format!(
+                "{typ} (count={}) supports_value({}) is true",
+                case.length, case.value
+            )
+        })
         .collect();
-    assert!(failures.is_empty(), "{} of {} failures:\n{}", failures.len(), cases.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} failures:\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n")
+    );
 }
 
 macro_rules! value_tests {
@@ -179,16 +217,44 @@ fn binary_good() -> Vec<Case> {
         c(-1, I(1), I(1)),
         c(-1, I(255), I(255)),
         c(-1, S("TEST1"), Y(b"TEST1")),
-        c(-1, Y(b"1234QWERasdf.-+ \x0a\x0d\x09\x01 W \xb1"), Y(b"1234QWERasdf.-+ \x0a\x0d\x09\x01 W \xb1")),
+        c(
+            -1,
+            Y(b"1234QWERasdf.-+ \x0a\x0d\x09\x01 W \xb1"),
+            Y(b"1234QWERasdf.-+ \x0a\x0d\x09\x01 W \xb1"),
+        ),
         c(5, S("TEST1"), Y(b"TEST1")),
         c(-1, S("TEST1"), Y(b"TEST1")),
-        c(-1, S("1234QWERasdf.-+ \u{a}\u{d}\u{9}\u{1} W"), Y(b"1234QWERasdf.-+ \x0a\x0d\x09\x01 W")),
+        c(
+            -1,
+            S("1234QWERasdf.-+ \u{a}\u{d}\u{9}\u{1} W"),
+            Y(b"1234QWERasdf.-+ \x0a\x0d\x09\x01 W"),
+        ),
         c(5, S("TEST1"), Y(b"TEST1")),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), Y(b"\x00\x01\x00\x00")),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Y(b"\x00\x01\x05 \x10\xff")),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Y(b"\x00\x01\x05 \x10\xff")),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Y(b"\x00\x01\x05 \x10\xff")),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Y(b"\x00\x01\x05 \x10\xff")),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            Y(b"\x00\x01\x00\x00"),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Y(b"\x00\x01\x05 \x10\xff"),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Y(b"\x00\x01\x05 \x10\xff"),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Y(b"\x00\x01\x05 \x10\xff"),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Y(b"\x00\x01\x05 \x10\xff"),
+        ),
         c(-1, Y(b"\x00\x01\x05 \x10\xff"), Y(b"\x00\x01\x05 \x10\xff")),
         c(6, Y(b"\x00\x01\x05 \x10\xff"), Y(b"\x00\x01\x05 \x10\xff")),
     ]
@@ -208,10 +274,18 @@ fn binary_bad() -> Vec<Case> {
         c(4, S("TEST1"), Value::None),
         c(-1, L(vec![I(1), I(-1), I(256), I(5)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(1), I(-1), I(256), I(5)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -232,14 +306,46 @@ fn boolean_good() -> Vec<Case> {
         c(-1, S("tRuE"), B(true)),
         c(-1, S("No"), B(false)),
         c(-1, S("False"), B(false)),
-        c(-1, L(vec![B(true), B(false), B(true)]), L(vec![B(true), B(false), B(true)])),
-        c(3, L(vec![B(true), B(false), B(true)]), L(vec![B(true), B(false), B(true)])),
-        c(-1, L(vec![I(1), I(0), I(1)]), L(vec![B(true), B(false), B(true)])),
-        c(-1, L(vec![S("True"), S("False"), S("True")]), L(vec![B(true), B(false), B(true)])),
-        c(-1, L(vec![S("YES"), S("no"), S("yes")]), L(vec![B(true), B(false), B(true)])),
-        c(-1, L(vec![B(true), B(false), B(true)]), L(vec![B(true), B(false), B(true)])),
-        c(-1, Y(b"\x00\x01\x00\x01"), L(vec![B(false), B(true), B(false), B(true)])),
-        c(4, Y(b"\x00\x01\x00\x01"), L(vec![B(false), B(true), B(false), B(true)])),
+        c(
+            -1,
+            L(vec![B(true), B(false), B(true)]),
+            L(vec![B(true), B(false), B(true)]),
+        ),
+        c(
+            3,
+            L(vec![B(true), B(false), B(true)]),
+            L(vec![B(true), B(false), B(true)]),
+        ),
+        c(
+            -1,
+            L(vec![I(1), I(0), I(1)]),
+            L(vec![B(true), B(false), B(true)]),
+        ),
+        c(
+            -1,
+            L(vec![S("True"), S("False"), S("True")]),
+            L(vec![B(true), B(false), B(true)]),
+        ),
+        c(
+            -1,
+            L(vec![S("YES"), S("no"), S("yes")]),
+            L(vec![B(true), B(false), B(true)]),
+        ),
+        c(
+            -1,
+            L(vec![B(true), B(false), B(true)]),
+            L(vec![B(true), B(false), B(true)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x00\x01"),
+            L(vec![B(false), B(true), B(false), B(true)]),
+        ),
+        c(
+            4,
+            Y(b"\x00\x01\x00\x01"),
+            L(vec![B(false), B(true), B(false), B(true)]),
+        ),
     ]
 }
 
@@ -259,15 +365,31 @@ fn boolean_bad() -> Vec<Case> {
         c(-1, S("TEST1"), Value::None),
         c(-1, S("ABRA\u{c3}O JOS\u{c9}"), Value::None),
         c(-1, S("TEST1"), Value::None),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(1), I(-1), I(256), I(5)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
         c(2, L(vec![B(true), B(false), B(true)]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(1), I(-1), I(256), I(5)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(2, L(vec![B(true), B(false), B(true)]), Value::None),
         c(3, Y(b"\x00\x01\x00\x01"), Value::None),
         c(-1, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
@@ -302,16 +424,56 @@ fn string_good() -> Vec<Case> {
         c(-1, S("No"), S("No")),
         c(-1, S("False"), S("False")),
         c(-1, S("JOS\u{c9}"), S("JOS\u{c9}")),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), S("\u{0}\u{1}\u{0}\u{0}")),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), S("\u{0}\u{1}\u{5} \u{10}\u{7f}")),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), S("\u{0}\u{1}\u{5} \u{10}\u{7f}")),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), S("\u{0}\u{1}\u{5} \u{10}\u{ff}")),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), S("\u{0}\u{1}\u{5} \u{10}\u{7f}")),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), S("\u{0}\u{1}\u{5} \u{10}\u{7f}")),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), S("\u{0}\u{1}\u{5} \u{10}\u{ff}")),
-        c(-1, Y(b"\x00\x01\x05 \x10\x7f"), S("\u{0}\u{1}\u{5} \u{10}\u{7f}")),
-        c(6, Y(b"\x00\x01\x05 \x10\x7f"), S("\u{0}\u{1}\u{5} \u{10}\u{7f}")),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), S("\u{0}\u{1}\u{5} \u{10}\u{ff}")),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            S("\u{0}\u{1}\u{0}\u{0}"),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            S("\u{0}\u{1}\u{5} \u{10}\u{7f}"),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            S("\u{0}\u{1}\u{5} \u{10}\u{7f}"),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            S("\u{0}\u{1}\u{5} \u{10}\u{ff}"),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            S("\u{0}\u{1}\u{5} \u{10}\u{7f}"),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            S("\u{0}\u{1}\u{5} \u{10}\u{7f}"),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            S("\u{0}\u{1}\u{5} \u{10}\u{ff}"),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\x7f"),
+            S("\u{0}\u{1}\u{5} \u{10}\u{7f}"),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\x7f"),
+            S("\u{0}\u{1}\u{5} \u{10}\u{7f}"),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            S("\u{0}\u{1}\u{5} \u{10}\u{ff}"),
+        ),
     ]
 }
 
@@ -325,12 +487,28 @@ fn string_bad() -> Vec<Case> {
         c(4, S("TEST1"), Value::None),
         c(-1, L(vec![I(1), I(-1), I(256), I(5)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(256)]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), Value::None),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(256)]),
+            Value::None,
+        ),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(1), I(-1), I(256), I(5)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(256)]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), Value::None),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(256)]),
+            Value::None,
+        ),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\x7f"), Value::None),
     ]
 }
@@ -361,24 +539,148 @@ fn i8_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("9223372036854775807"), I(9223372036854775807)),
-        c(-1, L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)]), L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)])),
-        c(-1, L(vec![S("-9223372036854775808"), I(1), S("2"), S("9223372036854775807")]), L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)])),
-        c(4, L(vec![S("-9223372036854775808"), I(1), S("2"), S("9223372036854775807")]), L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+        ),
+        c(
+            -1,
+            L(vec![
+                S("-9223372036854775808"),
+                I(1),
+                S("2"),
+                S("9223372036854775807"),
+            ]),
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+        ),
+        c(
+            4,
+            L(vec![
+                S("-9223372036854775808"),
+                I(1),
+                S("2"),
+                S("9223372036854775807"),
+            ]),
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)]), L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)])),
-        c(-1, L(vec![S("-9223372036854775808"), I(1), S("2"), S("9223372036854775807")]), L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)])),
-        c(4, L(vec![S("-9223372036854775808"), I(1), S("2"), S("9223372036854775807")]), L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775807)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+        ),
+        c(
+            -1,
+            L(vec![
+                S("-9223372036854775808"),
+                I(1),
+                S("2"),
+                S("9223372036854775807"),
+            ]),
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+        ),
+        c(
+            4,
+            L(vec![
+                S("-9223372036854775808"),
+                I(1),
+                S("2"),
+                S("9223372036854775807"),
+            ]),
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -400,14 +702,58 @@ fn i8_bad() -> Vec<Case> {
         c(-1, S("ABRA\u{c3}O JOS\u{c9}"), Value::None),
         c(-1, S("TEST1"), Value::None),
         c(4, S("TEST1"), Value::None),
-        c(-1, L(vec![I(-9223372036854775809), I(1), I(2), I(9223372036854775807)]), Value::None),
-        c(-1, L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775808)]), Value::None),
+        c(
+            -1,
+            L(vec![
+                I(-9223372036854775809),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775808),
+            ]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
-        c(-1, L(vec![I(-9223372036854775809), I(1), I(2), I(9223372036854775807)]), Value::None),
-        c(-1, L(vec![I(-9223372036854775808), I(1), I(2), I(9223372036854775808)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![
+                I(-9223372036854775809),
+                I(1),
+                I(2),
+                I(9223372036854775807),
+            ]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![
+                I(-9223372036854775808),
+                I(1),
+                I(2),
+                I(9223372036854775808),
+            ]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -434,22 +780,78 @@ fn i1_good() -> Vec<Case> {
         c(-1, S("-128"), I(-128)),
         c(-1, S("1"), I(1)),
         c(-1, S("127"), I(127)),
-        c(-1, L(vec![I(-128), I(1), I(2), I(127)]), L(vec![I(-128), I(1), I(2), I(127)])),
-        c(-1, L(vec![S("-128"), I(1), S("2"), S("127")]), L(vec![I(-128), I(1), I(2), I(127)])),
-        c(4, L(vec![S("-128"), I(1), S("2"), S("127")]), L(vec![I(-128), I(1), I(2), I(127)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(-128), I(1), I(2), I(127)]),
+            L(vec![I(-128), I(1), I(2), I(127)]),
+        ),
+        c(
+            -1,
+            L(vec![S("-128"), I(1), S("2"), S("127")]),
+            L(vec![I(-128), I(1), I(2), I(127)]),
+        ),
+        c(
+            4,
+            L(vec![S("-128"), I(1), S("2"), S("127")]),
+            L(vec![I(-128), I(1), I(2), I(127)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(127)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(127)])),
-        c(-1, L(vec![I(-128), I(1), I(2), I(127)]), L(vec![I(-128), I(1), I(2), I(127)])),
-        c(-1, L(vec![S("-128"), I(1), S("2"), S("127")]), L(vec![I(-128), I(1), I(2), I(127)])),
-        c(4, L(vec![S("-128"), I(1), S("2"), S("127")]), L(vec![I(-128), I(1), I(2), I(127)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+        ),
+        c(
+            -1,
+            L(vec![I(-128), I(1), I(2), I(127)]),
+            L(vec![I(-128), I(1), I(2), I(127)]),
+        ),
+        c(
+            -1,
+            L(vec![S("-128"), I(1), S("2"), S("127")]),
+            L(vec![I(-128), I(1), I(2), I(127)]),
+        ),
+        c(
+            4,
+            L(vec![S("-128"), I(1), S("2"), S("127")]),
+            L(vec![I(-128), I(1), I(2), I(127)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(127)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(127)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\x7f"), L(vec![I(0), I(1), I(5), I(32), I(16), I(127)])),
-        c(6, Y(b"\x00\x01\x05 \x10\x7f"), L(vec![I(0), I(1), I(5), I(32), I(16), I(127)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\x7f"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\x7f"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+        ),
     ]
 }
 
@@ -474,11 +876,19 @@ fn i1_bad() -> Vec<Case> {
         c(-1, L(vec![I(-129), I(1), I(2), I(127)]), Value::None),
         c(-1, L(vec![I(-128), I(1), I(2), I(128)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(-129), I(1), I(2), I(127)]), Value::None),
         c(-1, L(vec![I(-128), I(1), I(2), I(128)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(127)]),
+            Value::None,
+        ),
         c(-1, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
         c(5, Y(b"\x00\x01\x05 \x10\x7f"), Value::None),
     ]
@@ -508,22 +918,78 @@ fn i2_good() -> Vec<Case> {
         c(-1, S("-32768"), I(-32768)),
         c(-1, S("1"), I(1)),
         c(-1, S("32767"), I(32767)),
-        c(-1, L(vec![I(-32768), I(1), I(2), I(32767)]), L(vec![I(-32768), I(1), I(2), I(32767)])),
-        c(-1, L(vec![S("-32768"), I(1), S("2"), S("32767")]), L(vec![I(-32768), I(1), I(2), I(32767)])),
-        c(4, L(vec![S("-32768"), I(1), S("2"), S("32767")]), L(vec![I(-32768), I(1), I(2), I(32767)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+        ),
+        c(
+            -1,
+            L(vec![S("-32768"), I(1), S("2"), S("32767")]),
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+        ),
+        c(
+            4,
+            L(vec![S("-32768"), I(1), S("2"), S("32767")]),
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, L(vec![I(-32768), I(1), I(2), I(32767)]), L(vec![I(-32768), I(1), I(2), I(32767)])),
-        c(-1, L(vec![S("-32768"), I(1), S("2"), S("32767")]), L(vec![I(-32768), I(1), I(2), I(32767)])),
-        c(4, L(vec![S("-32768"), I(1), S("2"), S("32767")]), L(vec![I(-32768), I(1), I(2), I(32767)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+        ),
+        c(
+            -1,
+            L(vec![S("-32768"), I(1), S("2"), S("32767")]),
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+        ),
+        c(
+            4,
+            L(vec![S("-32768"), I(1), S("2"), S("32767")]),
+            L(vec![I(-32768), I(1), I(2), I(32767)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -548,11 +1014,19 @@ fn i2_bad() -> Vec<Case> {
         c(-1, L(vec![I(-32769), I(1), I(2), I(32767)]), Value::None),
         c(-1, L(vec![I(-32768), I(1), I(2), I(32768)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(-32769), I(1), I(2), I(32767)]), Value::None),
         c(-1, L(vec![I(-32768), I(1), I(2), I(32768)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -583,22 +1057,78 @@ fn i4_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("2147483647"), I(2147483647)),
-        c(-1, L(vec![I(-2147483648), I(1), I(2), I(2147483647)]), L(vec![I(-2147483648), I(1), I(2), I(2147483647)])),
-        c(-1, L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]), L(vec![I(-2147483648), I(1), I(2), I(2147483647)])),
-        c(4, L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]), L(vec![I(-2147483648), I(1), I(2), I(2147483647)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+        ),
+        c(
+            -1,
+            L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]),
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+        ),
+        c(
+            4,
+            L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]),
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, L(vec![I(-2147483648), I(1), I(2), I(2147483647)]), L(vec![I(-2147483648), I(1), I(2), I(2147483647)])),
-        c(-1, L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]), L(vec![I(-2147483648), I(1), I(2), I(2147483647)])),
-        c(4, L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]), L(vec![I(-2147483648), I(1), I(2), I(2147483647)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+        ),
+        c(
+            -1,
+            L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]),
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+        ),
+        c(
+            4,
+            L(vec![S("-2147483648"), I(1), S("2"), S("2147483647")]),
+            L(vec![I(-2147483648), I(1), I(2), I(2147483647)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -620,14 +1150,38 @@ fn i4_bad() -> Vec<Case> {
         c(-1, S("ABRA\u{c3}O JOS\u{c9}"), Value::None),
         c(-1, S("TEST1"), Value::None),
         c(4, S("TEST1"), Value::None),
-        c(-1, L(vec![I(-2147483649), I(1), I(2), I(2147483647)]), Value::None),
-        c(-1, L(vec![I(-2147483648), I(1), I(2), I(2147483648)]), Value::None),
+        c(
+            -1,
+            L(vec![I(-2147483649), I(1), I(2), I(2147483647)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![I(-2147483648), I(1), I(2), I(2147483648)]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
-        c(-1, L(vec![I(-2147483649), I(1), I(2), I(2147483647)]), Value::None),
-        c(-1, L(vec![I(-2147483648), I(1), I(2), I(2147483648)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![I(-2147483649), I(1), I(2), I(2147483647)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![I(-2147483648), I(1), I(2), I(2147483648)]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -657,18 +1211,58 @@ fn f8_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("1.79769e+308"), F(1.79769e+308)),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -680,9 +1274,17 @@ fn f8_bad() -> Vec<Case> {
         c(-1, S("TEST1"), Value::None),
         c(4, S("TEST1"), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -712,18 +1314,58 @@ fn f4_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("3.40282e+38"), F(3.40282e+38)),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
         c(-1, L(vec![I(-10), I(-100)]), L(vec![I(-10), I(-100)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -735,9 +1377,17 @@ fn f4_bad() -> Vec<Case> {
         c(-1, S("TEST1"), Value::None),
         c(4, S("TEST1"), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -764,22 +1414,86 @@ fn u8_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("18446744073709551615"), I(18446744073709551615)),
-        c(-1, L(vec![I(0), I(1), I(2), I(18446744073709551615)]), L(vec![I(0), I(1), I(2), I(18446744073709551615)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]), L(vec![I(0), I(1), I(2), I(18446744073709551615)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]), L(vec![I(0), I(1), I(2), I(18446744073709551615)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, L(vec![I(0), I(1), I(2), I(18446744073709551615)]), L(vec![I(0), I(1), I(2), I(18446744073709551615)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]), L(vec![I(0), I(1), I(2), I(18446744073709551615)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]), L(vec![I(0), I(1), I(2), I(18446744073709551615)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]),
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]),
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]),
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("18446744073709551615")]),
+            L(vec![I(0), I(1), I(2), I(18446744073709551615)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -801,14 +1515,38 @@ fn u8_bad() -> Vec<Case> {
         c(-1, S("ABRA\u{c3}O JOS\u{c9}"), Value::None),
         c(-1, S("TEST1"), Value::None),
         c(4, S("TEST1"), Value::None),
-        c(-1, L(vec![I(-1), I(1), I(2), I(18446744073709551615)]), Value::None),
-        c(-1, L(vec![I(0), I(1), I(2), I(18446744073709551616)]), Value::None),
+        c(
+            -1,
+            L(vec![I(-1), I(1), I(2), I(18446744073709551615)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(18446744073709551616)]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
-        c(-1, L(vec![I(-1), I(1), I(2), I(18446744073709551615)]), Value::None),
-        c(-1, L(vec![I(0), I(1), I(2), I(18446744073709551616)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![I(-1), I(1), I(2), I(18446744073709551615)]),
+            Value::None,
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(18446744073709551616)]),
+            Value::None,
+        ),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -831,20 +1569,76 @@ fn u1_good() -> Vec<Case> {
         c(-1, S("0"), I(0)),
         c(-1, S("1"), I(1)),
         c(-1, S("255"), I(255)),
-        c(-1, L(vec![I(0), I(1), I(2), I(255)]), L(vec![I(0), I(1), I(2), I(255)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("255")]), L(vec![I(0), I(1), I(2), I(255)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("255")]), L(vec![I(0), I(1), I(2), I(255)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, L(vec![I(0), I(1), I(2), I(255)]), L(vec![I(0), I(1), I(2), I(255)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("255")]), L(vec![I(0), I(1), I(2), I(255)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("255")]), L(vec![I(0), I(1), I(2), I(255)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(255)]),
+            L(vec![I(0), I(1), I(2), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("255")]),
+            L(vec![I(0), I(1), I(2), I(255)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("255")]),
+            L(vec![I(0), I(1), I(2), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(255)]),
+            L(vec![I(0), I(1), I(2), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("255")]),
+            L(vec![I(0), I(1), I(2), I(255)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("255")]),
+            L(vec![I(0), I(1), I(2), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -869,11 +1663,19 @@ fn u1_bad() -> Vec<Case> {
         c(-1, L(vec![I(-1), I(1), I(2), I(255)]), Value::None),
         c(-1, L(vec![I(0), I(1), I(2), I(256)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(-1), I(1), I(2), I(255)]), Value::None),
         c(-1, L(vec![I(0), I(1), I(2), I(256)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -900,20 +1702,76 @@ fn u2_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("65535"), I(65535)),
-        c(-1, L(vec![I(0), I(1), I(2), I(65535)]), L(vec![I(0), I(1), I(2), I(65535)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("65535")]), L(vec![I(0), I(1), I(2), I(65535)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("65535")]), L(vec![I(0), I(1), I(2), I(65535)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, L(vec![I(0), I(1), I(2), I(65535)]), L(vec![I(0), I(1), I(2), I(65535)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("65535")]), L(vec![I(0), I(1), I(2), I(65535)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("65535")]), L(vec![I(0), I(1), I(2), I(65535)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(65535)]),
+            L(vec![I(0), I(1), I(2), I(65535)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("65535")]),
+            L(vec![I(0), I(1), I(2), I(65535)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("65535")]),
+            L(vec![I(0), I(1), I(2), I(65535)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(65535)]),
+            L(vec![I(0), I(1), I(2), I(65535)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("65535")]),
+            L(vec![I(0), I(1), I(2), I(65535)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("65535")]),
+            L(vec![I(0), I(1), I(2), I(65535)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -938,11 +1796,19 @@ fn u2_bad() -> Vec<Case> {
         c(-1, L(vec![I(-1), I(1), I(2), I(65535)]), Value::None),
         c(-1, L(vec![I(0), I(1), I(2), I(65536)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(-1), I(1), I(2), I(65535)]), Value::None),
         c(-1, L(vec![I(0), I(1), I(2), I(65536)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
@@ -969,22 +1835,86 @@ fn u4_good() -> Vec<Case> {
         c(-1, S("1"), I(1)),
         c(-1, S("65535"), I(65535)),
         c(-1, S("4294967295"), I(4294967295)),
-        c(-1, L(vec![I(0), I(1), I(2), I(4294967295)]), L(vec![I(0), I(1), I(2), I(4294967295)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("4294967295")]), L(vec![I(0), I(1), I(2), I(4294967295)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("4294967295")]), L(vec![I(0), I(1), I(2), I(4294967295)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, L(vec![I(0), I(1), I(2), I(4294967295)]), L(vec![I(0), I(1), I(2), I(4294967295)])),
-        c(-1, L(vec![S("0"), I(1), S("2"), S("4294967295")]), L(vec![I(0), I(1), I(2), I(4294967295)])),
-        c(4, L(vec![S("0"), I(1), S("2"), S("4294967295")]), L(vec![I(0), I(1), I(2), I(4294967295)])),
-        c(-1, L(vec![B(false), B(true), B(false), B(false)]), L(vec![I(0), I(1), I(0), I(0)])),
-        c(-1, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]), L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)])),
-        c(-1, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
-        c(6, Y(b"\x00\x01\x05 \x10\xff"), L(vec![I(0), I(1), I(5), I(32), I(16), I(255)])),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("4294967295")]),
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("4294967295")]),
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![S("0"), I(1), S("2"), S("4294967295")]),
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+        ),
+        c(
+            4,
+            L(vec![S("0"), I(1), S("2"), S("4294967295")]),
+            L(vec![I(0), I(1), I(2), I(4294967295)]),
+        ),
+        c(
+            -1,
+            L(vec![B(false), B(true), B(false), B(false)]),
+            L(vec![I(0), I(1), I(0), I(0)]),
+        ),
+        c(
+            -1,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(4294967295)]),
+        ),
+        c(
+            -1,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
+        c(
+            6,
+            Y(b"\x00\x01\x05 \x10\xff"),
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+        ),
     ]
 }
 
@@ -1009,12 +1939,19 @@ fn u4_bad() -> Vec<Case> {
         c(-1, L(vec![I(-1), I(1), I(2), I(4294967295)]), Value::None),
         c(-1, L(vec![I(0), I(1), I(2), I(4294967296)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(-1, L(vec![I(-1), I(1), I(2), I(4294967295)]), Value::None),
         c(-1, L(vec![I(0), I(1), I(2), I(4294967296)]), Value::None),
         c(-1, L(vec![S("Test"), S("ASDF")]), Value::None),
-        c(5, L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]), Value::None),
+        c(
+            5,
+            L(vec![I(0), I(1), I(5), I(32), I(16), I(255)]),
+            Value::None,
+        ),
         c(5, Y(b"\x00\x01\x05 \x10\xff"), Value::None),
     ]
 }
-

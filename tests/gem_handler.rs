@@ -19,7 +19,8 @@ fn spawn<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> mpsc::Rec
 
 /// Wait for a thread started with [`spawn`] to finish (like `join(timeout)` + `assertFalse(is_alive())`).
 fn join<T>(rx: mpsc::Receiver<T>, timeout: u64) -> T {
-    rx.recv_timeout(Duration::from_secs(timeout)).expect("thread did not finish")
+    rx.recv_timeout(Duration::from_secs(timeout))
+        .expect("thread did not finish")
 }
 
 /// Test fixture (setUp / tearDown).
@@ -55,7 +56,9 @@ macro_rules! gem_handler_passive_group {
             let packet = t.protocol.expect_function(13).expect("S1F13");
 
             t.protocol.simulate_function(
-                &t.client.stream_function_with(1, 14, secsgem::vlist![0]).unwrap(),
+                &t.client
+                    .stream_function_with(1, 14, secsgem::vlist![0])
+                    .unwrap(),
                 packet.header.system(),
             );
         }
@@ -72,15 +75,24 @@ macro_rules! gem_handler_passive_group {
         fn enable_disable() {
             let t = Fixture::new();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::NotCommunicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::NotCommunicating
+            );
 
             t.client.disable();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Disabled);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Disabled
+            );
 
             t.client.enable();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::NotCommunicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::NotCommunicating
+            );
         }
 
         #[test]
@@ -88,7 +100,10 @@ macro_rules! gem_handler_passive_group {
             let t = Fixture::new();
             t.protocol.simulate_connect();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
         }
 
         #[test]
@@ -96,7 +111,10 @@ macro_rules! gem_handler_passive_group {
             let t = Fixture::new();
             t.protocol.simulate_connect();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             let message = t.protocol.expect_function(13).expect("S1F13");
 
@@ -104,14 +122,22 @@ macro_rules! gem_handler_passive_group {
             assert_eq!(message.header.stream(), 0x01);
             assert_eq!(message.header.function(), 0x0d);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             t.protocol.simulate_function(
-                &t.client.stream_function_with(1, 14, secsgem::vlist![0]).unwrap(),
+                &t.client
+                    .stream_function_with(1, 14, secsgem::vlist![0])
+                    .unwrap(),
                 message.header.system(),
             );
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
         }
 
         #[test]
@@ -119,7 +145,10 @@ macro_rules! gem_handler_passive_group {
             let t = Fixture::new();
             t.protocol.simulate_connect();
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             let s01f13_received = t.protocol.expect_function(13).expect("S1F13");
 
@@ -127,13 +156,19 @@ macro_rules! gem_handler_passive_group {
             assert_eq!(s01f13_received.header.stream(), 0x01);
             assert_eq!(s01f13_received.header.function(), 0x0d);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::WaitCra);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::WaitCra
+            );
 
             let system_id = 1;
             t.protocol
                 .simulate_function(&t.client.stream_function(1, 13).unwrap(), system_id);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
 
             let packet = t.protocol.expect_system(system_id).expect("S1F14");
 
@@ -141,14 +176,22 @@ macro_rules! gem_handler_passive_group {
             assert_eq!(packet.header.stream(), 0x01);
             assert_eq!(packet.header.function(), 0x0e);
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
 
             t.protocol.simulate_function(
-                &t.client.stream_function_with(1, 14, secsgem::vlist![0]).unwrap(),
+                &t.client
+                    .stream_function_with(1, 14, secsgem::vlist![0])
+                    .unwrap(),
                 s01f13_received.header.system(),
             );
 
-            assert_eq!(t.client.communication_state().current(), CommunicationState::Communicating);
+            assert_eq!(
+                t.client.communication_state().current(),
+                CommunicationState::Communicating
+            );
         }
 
         #[test]
@@ -157,7 +200,8 @@ macro_rules! gem_handler_passive_group {
             establish_communication(&t);
 
             let system_id = 1;
-            t.protocol.simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
+            t.protocol
+                .simulate_function(&t.client.stream_function(1, 1).unwrap(), system_id);
 
             let message = t.protocol.expect_system(system_id).expect("S1F2");
 
@@ -172,7 +216,8 @@ macro_rules! gem_handler_passive_group {
             establish_communication(&t);
 
             let system_id = 1;
-            t.protocol.simulate_function(&t.client.stream_function(1, 13).unwrap(), system_id);
+            t.protocol
+                .simulate_function(&t.client.stream_function(1, 13).unwrap(), system_id);
 
             let message = t.protocol.expect_system(system_id).expect("S1F14");
 
@@ -221,7 +266,10 @@ macro_rules! gem_handler_passive_group {
                 message.header.system(),
             );
 
-            assert_eq!(join(thread, 10).unwrap(), secsgem::secs::data_items::ACKC7::ACCEPTED);
+            assert_eq!(
+                join(thread, 10).unwrap(),
+                secsgem::secs::data_items::ACKC7::ACCEPTED
+            );
 
             assert_eq!(message.header.device_id(), 0x0);
             assert_eq!(message.header.stream(), 7);
@@ -248,7 +296,11 @@ macro_rules! gem_handler_passive_group {
 
             t.protocol.simulate_function(
                 &t.client
-                    .stream_function_with(7, 6, secsgem::vdict! {"PPID" => ppid, "PPBODY" => ppbody})
+                    .stream_function_with(
+                        7,
+                        6,
+                        secsgem::vdict! {"PPID" => ppid, "PPBODY" => ppbody},
+                    )
                     .unwrap(),
                 message.header.system(),
             );

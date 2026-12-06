@@ -15,14 +15,23 @@ fn main() {
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR not set"));
 
-    let data_items_src = fs::read_to_string("data/data_items.yaml").expect("reading data_items.yaml");
+    let data_items_src =
+        fs::read_to_string("data/data_items.yaml").expect("reading data_items.yaml");
     let functions_src = fs::read_to_string("data/functions.yaml").expect("reading functions.yaml");
 
     let data_items: Value = serde_yaml::from_str(&data_items_src).expect("parsing data_items.yaml");
     let functions: Value = serde_yaml::from_str(&functions_src).expect("parsing functions.yaml");
 
-    fs::write(out_dir.join("data_items_gen.rs"), generate_data_items(&data_items)).expect("writing data items");
-    fs::write(out_dir.join("functions_gen.rs"), generate_functions(&functions)).expect("writing functions");
+    fs::write(
+        out_dir.join("data_items_gen.rs"),
+        generate_data_items(&data_items),
+    )
+    .expect("writing data items");
+    fs::write(
+        out_dir.join("functions_gen.rs"),
+        generate_functions(&functions),
+    )
+    .expect("writing functions");
 }
 
 fn key_to_string(key: &Value) -> String {
@@ -35,11 +44,14 @@ fn key_to_string(key: &Value) -> String {
 }
 
 fn get_str<'a>(map: &'a serde_yaml::Mapping, key: &str) -> Option<&'a str> {
-    map.get(Value::String(key.to_string())).and_then(Value::as_str)
+    map.get(Value::String(key.to_string()))
+        .and_then(Value::as_str)
 }
 
 fn get_bool(map: &serde_yaml::Mapping, key: &str) -> bool {
-    map.get(Value::String(key.to_string())).and_then(Value::as_bool).unwrap_or(false)
+    map.get(Value::String(key.to_string()))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 fn doc_lines(text: &str, indent: &str) -> String {
@@ -76,7 +88,9 @@ fn var_type(name: &str) -> &'static str {
 }
 
 fn generate_data_items(root: &Value) -> String {
-    let map = root.as_mapping().expect("data items root must be a mapping");
+    let map = root
+        .as_mapping()
+        .expect("data items root must be a mapping");
     let mut out = String::new();
     let mut names = Vec::new();
 
@@ -96,7 +110,9 @@ fn generate_data_items(root: &Value) -> String {
         let (types, dynamic): (Vec<String>, bool) = match item.get(Value::String("type".into())) {
             Some(Value::String(t)) => (vec![t.clone()], false),
             Some(Value::Sequence(seq)) => (
-                seq.iter().map(|v| v.as_str().expect("type must be str").to_string()).collect(),
+                seq.iter()
+                    .map(|v| v.as_str().expect("type must be str").to_string())
+                    .collect(),
                 true,
             ),
             other => panic!("invalid type for {name}: {other:?}"),
@@ -107,7 +123,8 @@ fn generate_data_items(root: &Value) -> String {
         let mut values_doc = String::new();
 
         if let Some(Value::Mapping(values)) = item.get(Value::String("values".into())) {
-            values_doc.push_str("\n**Values**\n\n| Value | Description | Constant |\n|---|---|---|\n");
+            values_doc
+                .push_str("\n**Values**\n\n| Value | Description | Constant |\n|---|---|---|\n");
             for (range, value) in values {
                 let range = key_to_string(range);
                 let value = value.as_mapping().expect("value must be mapping");
@@ -142,7 +159,11 @@ fn generate_data_items(root: &Value) -> String {
             }
         }
 
-        let type_list = types.iter().map(|t| var_type(t)).collect::<Vec<_>>().join(", ");
+        let type_list = types
+            .iter()
+            .map(|t| var_type(t))
+            .collect::<Vec<_>>()
+            .join(", ");
 
         let mut doc = format!("{description}.\n\n");
         if dynamic {
@@ -161,8 +182,14 @@ fn generate_data_items(root: &Value) -> String {
         out.push_str(&doc_lines(&doc, ""));
         let _ = writeln!(out, "#[allow(non_snake_case)]");
         let _ = writeln!(out, "pub mod {name} {{");
-        let _ = writeln!(out, "    use crate::secs::data_items::{{DataItemDef, DataItemValue}};");
-        let _ = writeln!(out, "    use crate::secs::variables::{{VarType, Variable}};");
+        let _ = writeln!(
+            out,
+            "    use crate::secs::data_items::{{DataItemDef, DataItemValue}};"
+        );
+        let _ = writeln!(
+            out,
+            "    use crate::secs::variables::{{VarType, Variable}};"
+        );
         let _ = writeln!(out, "    use crate::secs::Value;");
         let _ = writeln!(out, "    use crate::Result;");
         let _ = writeln!(out);
@@ -187,8 +214,14 @@ fn generate_data_items(root: &Value) -> String {
         let _ = writeln!(out, "        DEF.create()");
         let _ = writeln!(out, "    }}");
         let _ = writeln!(out);
-        let _ = writeln!(out, "    /// Create a variable for this data item with an initial value.");
-        let _ = writeln!(out, "    pub fn with(value: impl Into<Value>) -> Result<Variable> {{");
+        let _ = writeln!(
+            out,
+            "    /// Create a variable for this data item with an initial value."
+        );
+        let _ = writeln!(
+            out,
+            "    pub fn with(value: impl Into<Value>) -> Result<Variable> {{"
+        );
         let _ = writeln!(out, "        DEF.create_with(value)");
         let _ = writeln!(out, "    }}");
         let _ = writeln!(out, "}}");
@@ -217,9 +250,14 @@ fn generate_functions(root: &Value) -> String {
         let item = item.as_mapping().expect("function must be mapping");
 
         let (stream, function) = {
-            let rest = code.strip_prefix('S').expect("function key must start with S");
+            let rest = code
+                .strip_prefix('S')
+                .expect("function key must start with S");
             let (s, f) = rest.split_once('F').expect("function key must contain F");
-            (s.parse::<u8>().expect("stream"), f.parse::<u8>().expect("function"))
+            (
+                s.parse::<u8>().expect("stream"),
+                f.parse::<u8>().expect("function"),
+            )
         };
 
         let struct_name = format!("Secs{code}");
@@ -256,7 +294,10 @@ fn generate_functions(root: &Value) -> String {
             let _ = write!(doc, "\n```text\n{}\n```\n", cleaned.trim_matches('\n'));
         }
 
-        let _ = writeln!(out, "static {static_name}: RawFunctionDef = RawFunctionDef {{");
+        let _ = writeln!(
+            out,
+            "static {static_name}: RawFunctionDef = RawFunctionDef {{"
+        );
         let _ = writeln!(out, "    stream: {stream},");
         let _ = writeln!(out, "    function: {function},");
         let _ = writeln!(out, "    name: {name:?},");
@@ -264,8 +305,16 @@ fn generate_functions(root: &Value) -> String {
         let _ = writeln!(out, "    to_host: {},", get_bool(item, "to_host"));
         let _ = writeln!(out, "    to_equipment: {},", get_bool(item, "to_equipment"));
         let _ = writeln!(out, "    has_reply: {},", get_bool(item, "reply"));
-        let _ = writeln!(out, "    is_reply_required: {},", get_bool(item, "reply_required"));
-        let _ = writeln!(out, "    is_multi_block: {},", get_bool(item, "multi_block"));
+        let _ = writeln!(
+            out,
+            "    is_reply_required: {},",
+            get_bool(item, "reply_required")
+        );
+        let _ = writeln!(
+            out,
+            "    is_multi_block: {},",
+            get_bool(item, "multi_block")
+        );
         let _ = writeln!(
             out,
             "    structure: {},",
@@ -295,8 +344,14 @@ fn generate_functions(root: &Value) -> String {
         let _ = writeln!(out, "        StreamFunction::new(Self::def())");
         let _ = writeln!(out, "    }}");
         let _ = writeln!(out);
-        let _ = writeln!(out, "    /// Create an instance of this function with an initial value.");
-        let _ = writeln!(out, "    pub fn with(value: impl Into<Value>) -> Result<StreamFunction> {{");
+        let _ = writeln!(
+            out,
+            "    /// Create an instance of this function with an initial value."
+        );
+        let _ = writeln!(
+            out,
+            "    pub fn with(value: impl Into<Value>) -> Result<StreamFunction> {{"
+        );
         let _ = writeln!(out, "        StreamFunction::with(Self::def(), value)");
         let _ = writeln!(out, "    }}");
         let _ = writeln!(out, "}}");

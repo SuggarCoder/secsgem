@@ -160,7 +160,11 @@ pub(crate) fn format_float(value: f64) -> String {
         return "nan".into();
     }
     if value.is_infinite() {
-        return if value > 0.0 { "inf".into() } else { "-inf".into() };
+        return if value > 0.0 {
+            "inf".into()
+        } else {
+            "-inf".into()
+        };
     }
 
     let abs = value.abs();
@@ -235,10 +239,12 @@ impl PartialEq for Value {
             (Value::Bytes(a), Value::Bytes(b)) => a == b,
             (Value::List(a), Value::List(b)) => a == b,
             (Value::Dict(a), Value::Dict(b)) => a == b,
-            (Value::Float(_), _) | (_, Value::Float(_)) => match (self.as_float(), other.as_float()) {
-                (Some(a), Some(b)) => a == b,
-                _ => false,
-            },
+            (Value::Float(_), _) | (_, Value::Float(_)) => {
+                match (self.as_float(), other.as_float()) {
+                    (Some(a), Some(b)) => a == b,
+                    _ => false,
+                }
+            }
             _ => match (self.as_int(), other.as_int()) {
                 (Some(a), Some(b)) => a == b,
                 _ => false,
@@ -373,6 +379,7 @@ impl From<&crate::secs::Id> for Value {
 macro_rules! impl_eq_prim {
     ($($t:ty),*) => {
         $(impl PartialEq<$t> for Value {
+            #[allow(clippy::cmp_owned)]
             fn eq(&self, other: &$t) -> bool {
                 *self == Value::from(*other)
             }

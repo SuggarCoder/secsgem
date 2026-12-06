@@ -45,9 +45,20 @@ pub struct StateMachine<S: Copy + Eq + Hash + Debug + Send + Sync + 'static> {
 
 impl<S: Copy + Eq + Hash + Debug + Send + Sync + 'static> StateMachine<S> {
     /// Create a state machine.
-    pub fn new(name: &'static str, states: Vec<State<S>>, transitions: Vec<Transition<S>>, initial: S) -> Self {
-        let state_events = states.iter().map(|s| (s.state, EventProducer::new())).collect();
-        let transition_events = transitions.iter().map(|t| (t.name, EventProducer::new())).collect();
+    pub fn new(
+        name: &'static str,
+        states: Vec<State<S>>,
+        transitions: Vec<Transition<S>>,
+        initial: S,
+    ) -> Self {
+        let state_events = states
+            .iter()
+            .map(|s| (s.state, EventProducer::new()))
+            .collect();
+        let transition_events = transitions
+            .iter()
+            .map(|t| (t.name, EventProducer::new()))
+            .collect();
         Self {
             name,
             states,
@@ -65,7 +76,10 @@ impl<S: Copy + Eq + Hash + Debug + Send + Sync + 'static> StateMachine<S> {
 
     /// Get the name of a state.
     pub fn state_name(&self, state: S) -> &'static str {
-        self.states.iter().find(|s| s.state == state).map_or("UNKNOWN", |s| s.name)
+        self.states
+            .iter()
+            .find(|s| s.state == state)
+            .map_or("UNKNOWN", |s| s.name)
     }
 
     /// Get the name of the current state.
@@ -75,7 +89,10 @@ impl<S: Copy + Eq + Hash + Debug + Send + Sync + 'static> StateMachine<S> {
 
     /// Get the parent of a state.
     pub fn parent(&self, state: S) -> Option<S> {
-        self.states.iter().find(|s| s.state == state).and_then(|s| s.parent)
+        self.states
+            .iter()
+            .find(|s| s.state == state)
+            .and_then(|s| s.parent)
     }
 
     /// Check if a state is active (it is the current state or a parent of it).
@@ -111,12 +128,20 @@ impl<S: Copy + Eq + Hash + Debug + Send + Sync + 'static> StateMachine<S> {
     }
 
     /// Register a callback for entering a state.
-    pub fn on_enter(&self, state: S, callback: impl Fn(&EventData) + Send + Sync + 'static) -> CallbackId {
+    pub fn on_enter(
+        &self,
+        state: S,
+        callback: impl Fn(&EventData) + Send + Sync + 'static,
+    ) -> CallbackId {
         self.state_events(state).register("enter", callback)
     }
 
     /// Register a callback for leaving a state.
-    pub fn on_leave(&self, state: S, callback: impl Fn(&EventData) + Send + Sync + 'static) -> CallbackId {
+    pub fn on_leave(
+        &self,
+        state: S,
+        callback: impl Fn(&EventData) + Send + Sync + 'static,
+    ) -> CallbackId {
         self.state_events(state).register("leave", callback)
     }
 
@@ -196,7 +221,8 @@ impl<S: Copy + Eq + Hash + Debug + Send + Sync + 'static> StateMachine<S> {
             self.state_events(state).fire("enter", EventData::new());
         }
 
-        self.transition_events(name)?.fire("called", EventData::new());
+        self.transition_events(name)?
+            .fire("called", EventData::new());
 
         Ok(())
     }
@@ -227,15 +253,43 @@ mod tests {
         StateMachine::new(
             "test",
             vec![
-                State { state: TestState::A, name: "A", parent: None },
-                State { state: TestState::B, name: "B", parent: None },
-                State { state: TestState::B1, name: "B1", parent: Some(TestState::B) },
-                State { state: TestState::B2, name: "B2", parent: Some(TestState::B) },
+                State {
+                    state: TestState::A,
+                    name: "A",
+                    parent: None,
+                },
+                State {
+                    state: TestState::B,
+                    name: "B",
+                    parent: None,
+                },
+                State {
+                    state: TestState::B1,
+                    name: "B1",
+                    parent: Some(TestState::B),
+                },
+                State {
+                    state: TestState::B2,
+                    name: "B2",
+                    parent: Some(TestState::B),
+                },
             ],
             vec![
-                Transition { name: "a_b1", sources: vec![TestState::A], destination: TestState::B1 },
-                Transition { name: "b1_b2", sources: vec![TestState::B1], destination: TestState::B2 },
-                Transition { name: "b_a", sources: vec![TestState::B1, TestState::B2], destination: TestState::A },
+                Transition {
+                    name: "a_b1",
+                    sources: vec![TestState::A],
+                    destination: TestState::B1,
+                },
+                Transition {
+                    name: "b1_b2",
+                    sources: vec![TestState::B1],
+                    destination: TestState::B2,
+                },
+                Transition {
+                    name: "b_a",
+                    sources: vec![TestState::B1, TestState::B2],
+                    destination: TestState::A,
+                },
             ],
             TestState::A,
         )
@@ -245,11 +299,19 @@ mod tests {
     fn transitions_and_parent_events() {
         let sm = machine();
         let log = Arc::new(Mutex::new(Vec::new()));
-        for (state, name) in [(TestState::B, "B"), (TestState::B1, "B1"), (TestState::B2, "B2")] {
+        for (state, name) in [
+            (TestState::B, "B"),
+            (TestState::B1, "B1"),
+            (TestState::B2, "B2"),
+        ] {
             let l = log.clone();
-            sm.on_enter(state, move |_| l.lock().unwrap().push(format!("enter {name}")));
+            sm.on_enter(state, move |_| {
+                l.lock().unwrap().push(format!("enter {name}"))
+            });
             let l = log.clone();
-            sm.on_leave(state, move |_| l.lock().unwrap().push(format!("leave {name}")));
+            sm.on_leave(state, move |_| {
+                l.lock().unwrap().push(format!("leave {name}"))
+            });
         }
 
         sm.perform_transition("a_b1").unwrap();
@@ -267,7 +329,13 @@ mod tests {
     #[test]
     fn invalid_transitions() {
         let sm = machine();
-        assert!(matches!(sm.perform_transition("unknown"), Err(Error::UnknownTransition(_))));
-        assert!(matches!(sm.perform_transition("b1_b2"), Err(Error::WrongSourceState { .. })));
+        assert!(matches!(
+            sm.perform_transition("unknown"),
+            Err(Error::UnknownTransition(_))
+        ));
+        assert!(matches!(
+            sm.perform_transition("b1_b2"),
+            Err(Error::WrongSourceState { .. })
+        ));
     }
 }

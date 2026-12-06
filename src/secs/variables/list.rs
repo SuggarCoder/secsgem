@@ -62,12 +62,18 @@ impl List {
 
     /// Get a field by name.
     pub fn field(&self, name: &str) -> Option<&Variable> {
-        self.names.iter().position(|n| n == name).map(|i| &self.values[i])
+        self.names
+            .iter()
+            .position(|n| n == name)
+            .map(|i| &self.values[i])
     }
 
     /// Get a mutable field by name.
     pub fn field_mut(&mut self, name: &str) -> Option<&mut Variable> {
-        self.names.iter().position(|n| n == name).map(move |i| &mut self.values[i])
+        self.names
+            .iter()
+            .position(|n| n == name)
+            .map(move |i| &mut self.values[i])
     }
 
     /// Get a field by index.
@@ -83,12 +89,16 @@ impl List {
     /// Check if the variable supports a value.
     pub fn supports_value(&self, value: &Value) -> bool {
         match value {
-            Value::Dict(items) => items
-                .iter()
-                .all(|(key, item)| self.field(key).is_some_and(|field| field.supports_value(item))),
+            Value::Dict(items) => items.iter().all(|(key, item)| {
+                self.field(key)
+                    .is_some_and(|field| field.supports_value(item))
+            }),
             Value::List(items) => {
                 items.len() <= self.values.len()
-                    && items.iter().zip(self.values.iter()).all(|(item, field)| field.supports_value(item))
+                    && items
+                        .iter()
+                        .zip(self.values.iter())
+                        .all(|(item, field)| field.supports_value(item))
             }
             _ => false,
         }
@@ -99,7 +109,9 @@ impl List {
         match value.into() {
             Value::Dict(items) => {
                 for (key, item) in items {
-                    self.field_mut(&key).ok_or_else(|| Error::key(key.clone()))?.set(item)?;
+                    self.field_mut(&key)
+                        .ok_or_else(|| Error::key(key.clone()))?
+                        .set(item)?;
                 }
                 Ok(())
             }
@@ -116,7 +128,10 @@ impl List {
                 }
                 Ok(())
             }
-            other => Err(Error::typ(format!("Invalid value type {} for List", other.type_name()))),
+            other => Err(Error::typ(format!(
+                "Invalid value type {} for List",
+                other.type_name()
+            ))),
         }
     }
 
@@ -133,7 +148,8 @@ impl List {
 
     /// Encode the variable.
     pub fn encode(&self) -> Result<Vec<u8>> {
-        let mut result = encode_item_header(VarType::Array.format_code(), self.values.len(), "List")?;
+        let mut result =
+            encode_item_header(VarType::Array.format_code(), self.values.len(), "List")?;
         for value in &self.values {
             result.extend(value.encode()?);
         }
@@ -142,7 +158,8 @@ impl List {
 
     /// Decode data into the variable.
     pub fn decode(&mut self, data: &[u8], start: usize) -> Result<usize> {
-        let (mut pos, _, length) = decode_item_header(data, start, Some(VarType::Array.format_code()), "List")?;
+        let (mut pos, _, length) =
+            decode_item_header(data, start, Some(VarType::Array.format_code()), "List")?;
 
         for index in 0..length {
             let field = self
@@ -156,7 +173,10 @@ impl List {
     }
 }
 
-pub(crate) fn format_list_items<'a>(f: &mut fmt::Formatter<'_>, items: impl ExactSizeIterator<Item = &'a Variable>) -> fmt::Result {
+pub(crate) fn format_list_items<'a>(
+    f: &mut fmt::Formatter<'_>,
+    items: impl ExactSizeIterator<Item = &'a Variable>,
+) -> fmt::Result {
     if items.len() == 0 {
         return write!(f, "<L>");
     }

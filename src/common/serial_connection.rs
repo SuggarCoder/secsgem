@@ -50,7 +50,11 @@ impl SerialConnection {
 
 impl fmt::Display for SerialConnection {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Serial connection to {}@{}", self.shared.port_name, self.shared.speed)
+        write!(
+            f,
+            "Serial connection to {}@{}",
+            self.shared.port_name, self.shared.speed
+        )
     }
 }
 
@@ -72,7 +76,11 @@ impl Shared {
                     log::debug!(target: "secsgem::bytestream", "< {}", format_hex(data));
                     call_guarded("on_data", || self.events.data.call(data));
                 }
-                Err(err) if matches!(err.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::Interrupted) => {}
+                Err(err)
+                    if matches!(
+                        err.kind(),
+                        ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::Interrupted
+                    ) => {}
                 Err(err) => {
                     log::error!(target: "secsgem::connection", "serial receive failed: {err}");
                     break;
@@ -126,8 +134,13 @@ impl Connection for SerialConnection {
             "secsgem_secsIConnection_receiver_{}@{}",
             self.shared.port_name, self.shared.speed
         );
-        match thread::Builder::new().name(name).spawn(move || shared.receiver_thread(reader)) {
-            Ok(handle) => *self.shared.receiver_thread.lock().expect("receiver lock") = Some(handle),
+        match thread::Builder::new()
+            .name(name)
+            .spawn(move || shared.receiver_thread(reader))
+        {
+            Ok(handle) => {
+                *self.shared.receiver_thread.lock().expect("receiver lock") = Some(handle)
+            }
             Err(err) => {
                 log::error!(target: "secsgem::connection", "failed to start receiver thread: {err}");
                 return;
@@ -143,7 +156,12 @@ impl Connection for SerialConnection {
         }
 
         self.shared.stop_receiver.store(true, Ordering::SeqCst);
-        let handle = self.shared.receiver_thread.lock().expect("receiver lock").take();
+        let handle = self
+            .shared
+            .receiver_thread
+            .lock()
+            .expect("receiver lock")
+            .take();
         if let Some(handle) = handle {
             join_thread(handle);
         }

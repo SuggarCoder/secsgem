@@ -84,13 +84,19 @@ impl Event {
     /// Register a shared callback.
     pub fn register_arc(&self, callback: EventCallback) -> CallbackId {
         let id = next_id();
-        self.callbacks.lock().expect("event lock").push((id, callback));
+        self.callbacks
+            .lock()
+            .expect("event lock")
+            .push((id, callback));
         id
     }
 
     /// Unregister a callback.
     pub fn unregister(&self, id: CallbackId) {
-        self.callbacks.lock().expect("event lock").retain(|(i, _)| *i != id);
+        self.callbacks
+            .lock()
+            .expect("event lock")
+            .retain(|(i, _)| *i != id);
     }
 
     /// Call all callbacks.
@@ -170,7 +176,11 @@ impl EventProducer {
     }
 
     /// Register a callback for an event.
-    pub fn register(&self, name: &str, callback: impl Fn(&EventData) + Send + Sync + 'static) -> CallbackId {
+    pub fn register(
+        &self,
+        name: &str,
+        callback: impl Fn(&EventData) + Send + Sync + 'static,
+    ) -> CallbackId {
         self.event(name).register(callback)
     }
 
@@ -182,13 +192,19 @@ impl EventProducer {
     /// Add a target receiving all events.
     pub fn add_target(&self, target: Arc<dyn EventTarget>) -> CallbackId {
         let id = next_id();
-        self.targets.lock().expect("producer lock").push((id, target));
+        self.targets
+            .lock()
+            .expect("producer lock")
+            .push((id, target));
         id
     }
 
     /// Remove a target.
     pub fn remove_target(&self, id: CallbackId) {
-        self.targets.lock().expect("producer lock").retain(|(i, _)| *i != id);
+        self.targets
+            .lock()
+            .expect("producer lock")
+            .retain(|(i, _)| *i != id);
     }
 
     /// Number of targets.
@@ -210,7 +226,12 @@ impl EventProducer {
             target.on_event(name, &data);
         }
 
-        let event = self.events.lock().expect("producer lock").get(name).cloned();
+        let event = self
+            .events
+            .lock()
+            .expect("producer lock")
+            .get(name)
+            .cloned();
         if let Some(event) = event {
             event.fire(&data);
         }
@@ -272,9 +293,12 @@ impl fmt::Debug for EventProducer {
     }
 }
 
+/// Callback taking typed data.
+pub type TypedCallback<T> = Arc<dyn Fn(&T) + Send + Sync>;
+
 /// List of typed callbacks, used for connection events.
 pub struct Callbacks<T: ?Sized> {
-    callbacks: Mutex<Vec<(CallbackId, Arc<dyn Fn(&T) + Send + Sync>)>>,
+    callbacks: Mutex<Vec<(CallbackId, TypedCallback<T>)>>,
 }
 
 impl<T: ?Sized> Default for Callbacks<T> {
@@ -289,13 +313,19 @@ impl<T: ?Sized> Callbacks<T> {
     /// Register a callback.
     pub fn register(&self, callback: impl Fn(&T) + Send + Sync + 'static) -> CallbackId {
         let id = next_id();
-        self.callbacks.lock().expect("callbacks lock").push((id, Arc::new(callback)));
+        self.callbacks
+            .lock()
+            .expect("callbacks lock")
+            .push((id, Arc::new(callback)));
         id
     }
 
     /// Unregister a callback.
     pub fn unregister(&self, id: CallbackId) {
-        self.callbacks.lock().expect("callbacks lock").retain(|(i, _)| *i != id);
+        self.callbacks
+            .lock()
+            .expect("callbacks lock")
+            .retain(|(i, _)| *i != id);
     }
 
     /// Call all callbacks.

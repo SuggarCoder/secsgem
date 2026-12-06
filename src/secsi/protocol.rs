@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use super::{SecsIBlock, SecsIHeader, SecsIMessage};
 use crate::common::{
-    Connection, DeviceType, EventData, Header, Message, Protocol, ProtocolCore, ProtocolDispatcher, Settings,
-    COMMUNICATION_LOG,
+    Connection, DeviceType, EventData, Header, Message, Protocol, ProtocolCore, ProtocolDispatcher,
+    Settings, COMMUNICATION_LOG,
 };
 use crate::secs::StreamFunction;
 
@@ -104,12 +104,16 @@ impl SecsIProtocol {
         self.dispatcher.stop();
         self.core.fail_pending_sends();
         self.core.receive_buffer().clear();
-        self.incomplete_messages.lock().expect("message lock").clear();
+        self.incomplete_messages
+            .lock()
+            .expect("message lock")
+            .clear();
     }
 
     /// Wait for a byte from the remote, up to T2.
     fn wait_for_byte(&self, peek: bool) -> Option<u8> {
-        let deadline = Instant::now() + Duration::from_secs_f64(self.core.settings().timeouts().t2.max(0.0));
+        let deadline =
+            Instant::now() + Duration::from_secs_f64(self.core.settings().timeouts().t2.max(0.0));
         loop {
             if let Some(byte) = self
                 .core
@@ -126,12 +130,13 @@ impl SecsIProtocol {
 
     /// Wait for data from the remote, up to T2.
     fn wait_for(&self, size: usize) -> Option<Vec<u8>> {
-        let deadline = Instant::now() + Duration::from_secs_f64(self.core.settings().timeouts().t2.max(0.0));
+        let deadline =
+            Instant::now() + Duration::from_secs_f64(self.core.settings().timeouts().t2.max(0.0));
         loop {
-            if let Some(data) = self
-                .core
-                .receive_buffer()
-                .wait_for(size, false, Some(Duration::from_millis(200)))
+            if let Some(data) =
+                self.core
+                    .receive_buffer()
+                    .wait_for(size, false, Some(Duration::from_millis(200)))
             {
                 return Some(data);
             }
@@ -236,7 +241,12 @@ impl SecsIProtocol {
     }
 
     fn on_message_received(&self, message: Message) {
-        match self.core.settings().streams_functions().decode_message(Some(&message)) {
+        match self
+            .core
+            .settings()
+            .streams_functions()
+            .decode_message(Some(&message))
+        {
             Ok(function) => log::info!(target: COMMUNICATION_LOG, "< {message}\n{function}"),
             Err(err) => log::info!(target: COMMUNICATION_LOG, "< {message}\n(undecodable: {err})"),
         }
@@ -260,7 +270,11 @@ impl Protocol for SecsIProtocol {
         self.connection().disable();
     }
 
-    fn create_message_for_function(&self, function: &StreamFunction, system: u32) -> crate::Result<Message> {
+    fn create_message_for_function(
+        &self,
+        function: &StreamFunction,
+        system: u32,
+    ) -> crate::Result<Message> {
         let settings = self.core.settings();
         let header = SecsIHeader::new(system, settings.device_id())
             .with_stream_function(function.stream(), function.function())

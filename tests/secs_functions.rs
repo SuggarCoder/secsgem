@@ -120,7 +120,12 @@ fn getitem_on_array() {
 fn setitem_on_array() {
     let mut item = SecsS01F03::with(vlist!["test1", "test2"]).unwrap();
 
-    item.data_mut().unwrap().at_mut(0).unwrap().set("test3").unwrap();
+    item.data_mut()
+        .unwrap()
+        .at_mut(0)
+        .unwrap()
+        .set("test3")
+        .unwrap();
 
     assert_eq!(item.at(0).unwrap().get(), Value::from("test3"));
 }
@@ -157,7 +162,10 @@ fn setitem_on_uninitialized_non_array() {
 
     set_binary_item(&mut item, 0, 11).unwrap();
 
-    assert!(matches!(set_binary_item(&mut item, 1, 11), Err(Error::Index(_))));
+    assert!(matches!(
+        set_binary_item(&mut item, 1, 11),
+        Err(Error::Index(_))
+    ));
 }
 
 #[test]
@@ -176,7 +184,10 @@ fn setitem_on_non_array() {
 
     set_binary_item(&mut item, 0, 11).unwrap();
 
-    assert!(matches!(set_binary_item(&mut item, 1, 11), Err(Error::Index(_))));
+    assert!(matches!(
+        set_binary_item(&mut item, 1, 11),
+        Err(Error::Index(_))
+    ));
 }
 
 #[test]
@@ -240,7 +251,9 @@ fn class_repr_header_only() {
 fn stream_number() {
     let functions = StreamsFunctions::new();
     for def in all() {
-        let found = functions.function(def.stream, def.function).expect("function registered");
+        let found = functions
+            .function(def.stream, def.function)
+            .expect("function registered");
         assert_eq!(found.stream, def.stream);
         assert!(Arc::ptr_eq(&found, &def));
     }
@@ -252,7 +265,9 @@ fn stream_number() {
 fn function_number() {
     let functions = StreamsFunctions::new();
     for def in all() {
-        let found = functions.function(def.stream, def.function).expect("function registered");
+        let found = functions
+            .function(def.stream, def.function)
+            .expect("function registered");
         assert_eq!(found.function, def.function);
         assert!(Arc::ptr_eq(&found, &def));
     }

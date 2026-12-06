@@ -107,7 +107,11 @@ pub struct SfdlToken {
 
 impl fmt::Display for SfdlToken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "[{:05}|{:05}] {}", self.location.line, self.location.column, self.value)
+        write!(
+            f,
+            "[{:05}|{:05}] {}",
+            self.location.line, self.location.column, self.value
+        )
     }
 }
 
@@ -120,7 +124,10 @@ pub struct SfdlTokens {
 
 impl SfdlTokens {
     fn new(tokens: Vec<SfdlToken>) -> Self {
-        Self { tokens, pointer: -1 }
+        Self {
+            tokens,
+            pointer: -1,
+        }
     }
 
     /// Get the next token.
@@ -249,7 +256,11 @@ impl SfdlTokenizer {
                 if !current_token.is_empty() {
                     elements.push((std::mem::take(&mut current_token), location));
                     line = reader.line;
-                    column = if reader.col > 1 { reader.col - 1 } else { reader.col };
+                    column = if reader.col > 1 {
+                        reader.col - 1
+                    } else {
+                        reader.col
+                    };
                 }
 
                 elements.push((ch.to_string(), SfdlSourceLocation::new(line, column.max(1))));
@@ -298,7 +309,11 @@ impl SfdlTokenizer {
     }
 
     fn token_error(&self, message: &str, token: &SfdlToken, end: bool) -> SfdlParseError {
-        let offset = if end { token.value.chars().count() as i64 } else { 0 };
+        let offset = if end {
+            token.value.chars().count() as i64
+        } else {
+            0
+        };
         self.error(message, token.location, offset)
     }
 
@@ -340,7 +355,11 @@ impl SfdlTokenizer {
             self.process_list_item_token(elements, tokens, data_items)?;
         } else {
             if data_items.item(&item_name).is_none() {
-                return Err(self.error(&format!("Unknown data type {item_name}"), item_location, 0));
+                return Err(self.error(
+                    &format!("Unknown data type {item_name}"),
+                    item_location,
+                    0,
+                ));
             }
             tokens.push(SfdlToken {
                 typ: SfdlTokenType::DataItem,
@@ -351,7 +370,11 @@ impl SfdlTokenizer {
 
         // closing token
         let Some((value, location)) = elements.pop_front() else {
-            return Err(self.token_error("Closing tag '>' expected", tokens.last().expect("token"), true));
+            return Err(self.token_error(
+                "Closing tag '>' expected",
+                tokens.last().expect("token"),
+                true,
+            ));
         };
 
         if value != ">" {
@@ -406,8 +429,14 @@ impl SfdlTokenizer {
         Ok(raw.into_format())
     }
 
-    fn generate(&mut self, data_items: &DataItems, mut token_name: Option<String>) -> Result<Raw, SfdlParseError> {
-        let opening = self.tokens.next().cloned().ok_or_else(|| self.error("Opening tag '<' expected", SfdlSourceLocation::new(1, 1), 0))?;
+    fn generate(
+        &mut self,
+        data_items: &DataItems,
+        mut token_name: Option<String>,
+    ) -> Result<Raw, SfdlParseError> {
+        let opening = self.tokens.next().cloned().ok_or_else(|| {
+            self.error("Opening tag '<' expected", SfdlSourceLocation::new(1, 1), 0)
+        })?;
         if opening.value != "<" {
             return Err(self.token_error("Opening tag '<' expected", &opening, false));
         }
@@ -420,9 +449,13 @@ impl SfdlTokenizer {
         let item_name = item_token.value.to_uppercase();
 
         if item_name != "L" {
-            let spec = data_items
-                .item(&item_name)
-                .ok_or_else(|| self.token_error(&format!("Unknown data type {item_name}"), &item_token, false))?;
+            let spec = data_items.item(&item_name).ok_or_else(|| {
+                self.token_error(
+                    &format!("Unknown data type {item_name}"),
+                    &item_token,
+                    false,
+                )
+            })?;
 
             if !self.tokens.available() {
                 return Err(self.token_error("Closing tag '>' expected", &item_token, true));
@@ -466,7 +499,11 @@ impl SfdlTokenizer {
                 }
                 _ => {
                     let last = item_key_token.as_ref().unwrap_or(&item_token);
-                    return Err(self.token_error("Expected opening '<' or closing '>' tag", last, true));
+                    return Err(self.token_error(
+                        "Expected opening '<' or closing '>' tag",
+                        last,
+                        true,
+                    ));
                 }
             }
         }
@@ -499,7 +536,10 @@ impl Raw {
                         other => formats.push(other.into_format()),
                     }
                 }
-                DataFormat::List { name, items: formats }
+                DataFormat::List {
+                    name,
+                    items: formats,
+                }
             }
         }
     }

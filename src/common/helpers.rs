@@ -6,7 +6,10 @@
 /// assert_eq!(secsgem::common::format_hex(b"asdfg"), "61:73:64:66:67");
 /// ```
 pub fn format_hex(data: &[u8]) -> String {
-    data.iter().map(|c| format!("{c:02x}")).collect::<Vec<_>>().join(":")
+    data.iter()
+        .map(|c| format!("{c:02x}"))
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 /// Check if running on windows.

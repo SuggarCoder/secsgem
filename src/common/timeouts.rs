@@ -71,14 +71,46 @@ impl Timeouts {
     /// Descriptions of all timeouts.
     pub fn timeouts() -> [TimeoutInfo; 8] {
         [
-            TimeoutInfo { name: "t1", default: 5.0, help: "Inter-Character Timeout" },
-            TimeoutInfo { name: "t2", default: 100.0, help: "Protocol Timeout" },
-            TimeoutInfo { name: "t3", default: 45.0, help: "Reply Timeout" },
-            TimeoutInfo { name: "t4", default: 10.0, help: "Inter-Block Timeout" },
-            TimeoutInfo { name: "t5", default: 10.0, help: "Connect Separation Time" },
-            TimeoutInfo { name: "t6", default: 5.0, help: "Control Transaction Timeout" },
-            TimeoutInfo { name: "t7", default: 8.0, help: "Not Selected Timeout" },
-            TimeoutInfo { name: "t8", default: 5.0, help: "Network Intercharacter Timeout" },
+            TimeoutInfo {
+                name: "t1",
+                default: 5.0,
+                help: "Inter-Character Timeout",
+            },
+            TimeoutInfo {
+                name: "t2",
+                default: 100.0,
+                help: "Protocol Timeout",
+            },
+            TimeoutInfo {
+                name: "t3",
+                default: 45.0,
+                help: "Reply Timeout",
+            },
+            TimeoutInfo {
+                name: "t4",
+                default: 10.0,
+                help: "Inter-Block Timeout",
+            },
+            TimeoutInfo {
+                name: "t5",
+                default: 10.0,
+                help: "Connect Separation Time",
+            },
+            TimeoutInfo {
+                name: "t6",
+                default: 5.0,
+                help: "Control Transaction Timeout",
+            },
+            TimeoutInfo {
+                name: "t7",
+                default: 8.0,
+                help: "Not Selected Timeout",
+            },
+            TimeoutInfo {
+                name: "t8",
+                default: 5.0,
+                help: "Network Intercharacter Timeout",
+            },
         ]
     }
 

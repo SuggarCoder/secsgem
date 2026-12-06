@@ -38,7 +38,12 @@ pub struct TcpEndpoint {
 
 impl TcpEndpoint {
     /// Create an endpoint configuration.
-    pub fn new(address: impl Into<String>, port: u16, reconnect_timeout: f64, description: impl Into<String>) -> Self {
+    pub fn new(
+        address: impl Into<String>,
+        port: u16,
+        reconnect_timeout: f64,
+        description: impl Into<String>,
+    ) -> Self {
         Self {
             address: address.into(),
             port,
@@ -85,7 +90,9 @@ impl fmt::Display for TcpConnection {
         write!(
             f,
             "{} connection to {}:{}",
-            self.shared.endpoint.description, self.shared.endpoint.address, self.shared.endpoint.port
+            self.shared.endpoint.description,
+            self.shared.endpoint.address,
+            self.shared.endpoint.port
         )
     }
 }
@@ -134,10 +141,12 @@ impl Shared {
             "secsgem_tcpConnection_connect_{}:{}",
             self.endpoint.address, self.endpoint.port
         );
-        let spawned = thread::Builder::new().name(name).spawn(move || match shared.mode {
-            TcpMode::Client => shared.client_thread(),
-            TcpMode::Server => shared.server_thread(),
-        });
+        let spawned = thread::Builder::new()
+            .name(name)
+            .spawn(move || match shared.mode {
+                TcpMode::Client => shared.client_thread(),
+                TcpMode::Server => shared.server_thread(),
+            });
 
         match spawned {
             Ok(handle) => *self.connect_thread.lock().expect("connect thread lock") = Some(handle),
@@ -158,7 +167,9 @@ impl Shared {
     }
 
     fn client_thread(self: &Arc<Self>) {
-        if !self.first_connection.swap(false, Ordering::SeqCst) && !self.idle(self.endpoint.reconnect_timeout) {
+        if !self.first_connection.swap(false, Ordering::SeqCst)
+            && !self.idle(self.endpoint.reconnect_timeout)
+        {
             return;
         }
 
@@ -183,7 +194,8 @@ impl Shared {
             self.endpoint.port
         );
 
-        let addresses = match (self.endpoint.address.as_str(), self.endpoint.port).to_socket_addrs() {
+        let addresses = match (self.endpoint.address.as_str(), self.endpoint.port).to_socket_addrs()
+        {
             Ok(addresses) => addresses.collect::<Vec<_>>(),
             Err(err) => {
                 log::debug!(target: "secsgem::connection", "resolving {} failed: {err}", self.endpoint.address);
@@ -214,22 +226,23 @@ impl Shared {
                 return;
             }
 
-            let listener = match TcpListener::bind((self.endpoint.address.as_str(), self.endpoint.port)) {
-                Ok(listener) => listener,
-                Err(err) => {
-                    log::error!(
-                        target: "secsgem::connection",
-                        "binding {}:{} failed: {err}",
-                        self.endpoint.address,
-                        self.endpoint.port
-                    );
-                    if !self.idle(self.endpoint.reconnect_timeout) {
-                        self.stop_connect.store(false, Ordering::SeqCst);
-                        return;
+            let listener =
+                match TcpListener::bind((self.endpoint.address.as_str(), self.endpoint.port)) {
+                    Ok(listener) => listener,
+                    Err(err) => {
+                        log::error!(
+                            target: "secsgem::connection",
+                            "binding {}:{} failed: {err}",
+                            self.endpoint.address,
+                            self.endpoint.port
+                        );
+                        if !self.idle(self.endpoint.reconnect_timeout) {
+                            self.stop_connect.store(false, Ordering::SeqCst);
+                            return;
+                        }
+                        continue;
                     }
-                    continue;
-                }
-            };
+                };
 
             if let Err(err) = listener.set_nonblocking(true) {
                 log::error!(target: "secsgem::connection", "failed to set listener non blocking: {err}");
@@ -245,7 +258,9 @@ impl Shared {
                         self.established(stream);
                         return;
                     }
-                    Err(err) if err.kind() == ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(100)),
+                    Err(err) if err.kind() == ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(100))
+                    }
                     Err(err) => {
                         log::debug!(target: "secsgem::connection", "accept failed: {err}");
                         thread::sleep(Duration::from_millis(100));
@@ -280,7 +295,10 @@ impl Shared {
             "secsgem_tcpConnection_receiver_{}:{}",
             self.endpoint.address, self.endpoint.port
         );
-        match thread::Builder::new().name(name).spawn(move || shared.receiver_thread(reader)) {
+        match thread::Builder::new()
+            .name(name)
+            .spawn(move || shared.receiver_thread(reader))
+        {
             Ok(handle) => *self.receiver_thread.lock().expect("receiver lock") = Some(handle),
             Err(err) => {
                 log::error!(target: "secsgem::connection", "failed to start receiver thread: {err}");
@@ -313,7 +331,11 @@ impl Shared {
                     log::debug!(target: "secsgem::bytestream", "< {}", format_hex(data));
                     call_guarded("on_data", || self.events.data.call(data));
                 }
-                Err(err) if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
+                Err(err)
+                    if matches!(
+                        err.kind(),
+                        ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                    ) => {}
                 Err(err) => {
                     log::debug!(target: "secsgem::connection", "receive failed: {err}");
                     break;
@@ -369,7 +391,12 @@ impl Connection for TcpConnection {
         }
 
         self.shared.stop_connect.store(true, Ordering::SeqCst);
-        let handle = self.shared.connect_thread.lock().expect("connect thread lock").take();
+        let handle = self
+            .shared
+            .connect_thread
+            .lock()
+            .expect("connect thread lock")
+            .take();
         if let Some(handle) = handle {
             join_thread(handle);
         }

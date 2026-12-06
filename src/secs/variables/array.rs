@@ -20,7 +20,9 @@ impl Array {
     /// Create an array for an item format with a fixed item count (-1 = any).
     pub fn new(item_format: DataFormat, count: i64) -> Self {
         let name = match &item_format {
-            DataFormat::List { name: Some(name), .. } => name.clone(),
+            DataFormat::List {
+                name: Some(name), ..
+            } => name.clone(),
             DataFormat::Item(spec) => spec.name.clone(),
             _ => "DATA".to_string(),
         };
@@ -123,7 +125,8 @@ impl Array {
 
     /// Encode the variable.
     pub fn encode(&self) -> Result<Vec<u8>> {
-        let mut result = encode_item_header(VarType::Array.format_code(), self.items.len(), "Array")?;
+        let mut result =
+            encode_item_header(VarType::Array.format_code(), self.items.len(), "Array")?;
         for item in &self.items {
             result.extend(item.encode()?);
         }
@@ -132,7 +135,8 @@ impl Array {
 
     /// Decode data into the variable.
     pub fn decode(&mut self, data: &[u8], start: usize) -> Result<usize> {
-        let (mut pos, _, length) = decode_item_header(data, start, Some(VarType::Array.format_code()), "Array")?;
+        let (mut pos, _, length) =
+            decode_item_header(data, start, Some(VarType::Array.format_code()), "Array")?;
 
         let mut items = Vec::with_capacity(length.min(1024));
         for _ in 0..length {

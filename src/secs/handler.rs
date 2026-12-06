@@ -111,7 +111,10 @@ impl SecsHandler {
         &self,
         stream: u8,
         function: u8,
-        callback: impl Fn(&SecsHandler, &Message) -> Result<Option<StreamFunction>> + Send + Sync + 'static,
+        callback: impl Fn(&SecsHandler, &Message) -> Result<Option<StreamFunction>>
+            + Send
+            + Sync
+            + 'static,
     ) {
         self.callbacks
             .lock()
@@ -121,7 +124,10 @@ impl SecsHandler {
 
     /// Unregister the user callback for a stream and function.
     pub fn unregister_stream_function(&self, stream: u8, function: u8) {
-        self.callbacks.lock().expect("callback lock").remove(&(stream, function));
+        self.callbacks
+            .lock()
+            .expect("callback lock")
+            .remove(&(stream, function));
     }
 
     /// Register a built-in handler, used if no user callback is registered.
@@ -129,7 +135,10 @@ impl SecsHandler {
         &self,
         stream: u8,
         function: u8,
-        callback: impl Fn(&SecsHandler, &Message) -> Result<Option<StreamFunction>> + Send + Sync + 'static,
+        callback: impl Fn(&SecsHandler, &Message) -> Result<Option<StreamFunction>>
+            + Send
+            + Sync
+            + 'static,
     ) {
         self.default_callbacks
             .lock()
@@ -143,7 +152,12 @@ impl SecsHandler {
     }
 
     fn callback(&self, stream: u8, function: u8) -> Option<StreamFunctionCallback> {
-        let user = self.callbacks.lock().expect("callback lock").get(&(stream, function)).cloned();
+        let user = self
+            .callbacks
+            .lock()
+            .expect("callback lock")
+            .get(&(stream, function))
+            .cloned();
         user.or_else(|| {
             self.default_callbacks
                 .lock()
@@ -207,12 +221,21 @@ impl SecsHandler {
             .settings
             .streams_functions()
             .function(stream, function)
-            .ok_or_else(|| Error::key(format!("Undefined function requested: S{stream:02}F{function:02}")))?;
+            .ok_or_else(|| {
+                Error::key(format!(
+                    "Undefined function requested: S{stream:02}F{function:02}"
+                ))
+            })?;
         Ok(StreamFunction::new(def))
     }
 
     /// Create a function object for a stream and function with a value.
-    pub fn stream_function_with(&self, stream: u8, function: u8, value: impl Into<Value>) -> Result<StreamFunction> {
+    pub fn stream_function_with(
+        &self,
+        stream: u8,
+        function: u8,
+        value: impl Into<Value>,
+    ) -> Result<StreamFunction> {
         let mut result = self.stream_function(stream, function)?;
         result.set(value)?;
         Ok(result)
@@ -239,14 +262,22 @@ impl SecsHandler {
     /// Disable all collection events.
     pub fn disable_ceids(&self) -> Result<Option<Message>> {
         log::info!("Disable all collection events");
-        let function = self.stream_function_with(2, 37, vdict! {"CEED" => false, "CEID" => Vec::<Value>::new()})?;
+        let function = self.stream_function_with(
+            2,
+            37,
+            vdict! {"CEED" => false, "CEID" => Vec::<Value>::new()},
+        )?;
         Ok(self.send_and_waitfor_response(&function))
     }
 
     /// Disable all collection event reports.
     pub fn disable_ceid_reports(&self) -> Result<Option<Message>> {
         log::info!("Disable all collection event reports");
-        let function = self.stream_function_with(2, 33, vdict! {"DATAID" => 0, "DATA" => Vec::<Value>::new()})?;
+        let function = self.stream_function_with(
+            2,
+            33,
+            vdict! {"DATAID" => 0, "DATA" => Vec::<Value>::new()},
+        )?;
         Ok(self.send_and_waitfor_response(&function))
     }
 
@@ -312,7 +343,8 @@ impl SecsHandler {
     /// Send a text to an equipment terminal.
     pub fn send_equipment_terminal(&self, terminal_id: u8, text: &str) -> Result<Option<Message>> {
         log::info!("Send text to terminal {terminal_id}");
-        let function = self.stream_function_with(10, 3, vdict! {"TID" => terminal_id, "TEXT" => text})?;
+        let function =
+            self.stream_function_with(10, 3, vdict! {"TID" => terminal_id, "TEXT" => text})?;
         Ok(self.send_and_waitfor_response(&function))
     }
 

@@ -19,7 +19,10 @@ pub struct Boolean {
 impl Boolean {
     /// Create a new empty boolean variable with a maximum item count (-1 = unlimited).
     pub fn new(count: i64) -> Self {
-        Self { value: Vec::new(), count }
+        Self {
+            value: Vec::new(),
+            count,
+        }
     }
 
     /// Get the maximum item count (-1 = unlimited).
@@ -71,7 +74,9 @@ impl Boolean {
     /// Check if the variable supports a value.
     pub fn supports_value(&self, value: &Value) -> bool {
         match value {
-            Value::List(items) => !self.too_long(items.len()) && items.iter().all(Self::check_single_item),
+            Value::List(items) => {
+                !self.too_long(items.len()) && items.iter().all(Self::check_single_item)
+            }
             Value::Bytes(bytes) => !self.too_long(bytes.len()) && bytes.iter().all(|b| *b <= 1),
             other => Self::check_single_item(other),
         }
@@ -101,7 +106,10 @@ impl Boolean {
 
     fn check_length(&self, len: usize) -> Result<()> {
         if self.count >= 0 && (self.count as usize) < len {
-            return Err(Error::value(format!("Value longer than {} chars", self.count)));
+            return Err(Error::value(format!(
+                "Value longer than {} chars",
+                self.count
+            )));
         }
         Ok(())
     }
@@ -112,7 +120,10 @@ impl Boolean {
         match &value {
             Value::List(items) => {
                 self.check_length(items.len())?;
-                self.value = items.iter().map(Self::convert_single_item).collect::<Result<Vec<_>>>()?;
+                self.value = items
+                    .iter()
+                    .map(Self::convert_single_item)
+                    .collect::<Result<Vec<_>>>()?;
             }
             Value::Bytes(bytes) => {
                 self.check_length(bytes.len())?;
@@ -140,20 +151,22 @@ impl Boolean {
 
     /// Encode the variable.
     pub fn encode(&self) -> Result<Vec<u8>> {
-        let mut result = encode_item_header(VarType::Boolean.format_code(), self.value.len(), "Boolean")?;
+        let mut result =
+            encode_item_header(VarType::Boolean.format_code(), self.value.len(), "Boolean")?;
         result.extend(self.value.iter().map(|b| u8::from(*b)));
         Ok(result)
     }
 
     /// Decode data into the variable.
     pub fn decode(&mut self, data: &[u8], start: usize) -> Result<usize> {
-        let (mut pos, _, length) = decode_item_header(data, start, Some(VarType::Boolean.format_code()), "Boolean")?;
+        let (mut pos, _, length) =
+            decode_item_header(data, start, Some(VarType::Boolean.format_code()), "Boolean")?;
 
         let mut result = Vec::with_capacity(length);
         for _ in 0..length {
-            let byte = data
-                .get(pos)
-                .ok_or_else(|| Error::index(format!("Decoding position {pos} out of range for Boolean")))?;
+            let byte = data.get(pos).ok_or_else(|| {
+                Error::index(format!("Decoding position {pos} out of range for Boolean"))
+            })?;
             result.push(Value::Bool(*byte != 0));
             pos += 1;
         }

@@ -35,7 +35,12 @@ fn main() {
         );
     });
     host.events().register("alarm_received", |data| {
-        println!("alarm {:?} ({:?}): {:?}", data.get("alid"), data.get("code"), data.get("text"));
+        println!(
+            "alarm {:?} ({:?}): {:?}",
+            data.get("alid"),
+            data.get("code"),
+            data.get("text")
+        );
     });
 
     host.enable();
@@ -45,11 +50,17 @@ fn main() {
         println!("no equipment connected");
     }
 
-    println!("commands: online, offline, svs, sv <id>, ecs, ce <ceid> <dvid>..., rcmd <name>, quit");
+    println!(
+        "commands: online, offline, svs, sv <id>, ecs, ce <ceid> <dvid>..., rcmd <name>, quit"
+    );
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let parts: Vec<&str> = line.split_whitespace().collect();
-        let id = |text: &str| text.parse::<i64>().map(Value::from).unwrap_or_else(|_| Value::from(text));
+        let id = |text: &str| {
+            text.parse::<i64>()
+                .map(Value::from)
+                .unwrap_or_else(|_| Value::from(text))
+        };
 
         let result = match parts.as_slice() {
             ["online"] => host.go_online().map(|v| v.to_string()),
@@ -60,7 +71,9 @@ fn main() {
             ["ce", ceid, dvids @ ..] => host
                 .subscribe_collection_event(id(ceid), dvids.iter().map(|d| id(d)).collect(), None)
                 .map(|()| "subscribed".to_string()),
-            ["rcmd", name] => host.send_remote_command(*name, vec![]).map(|f| f.to_string()),
+            ["rcmd", name] => host
+                .send_remote_command(*name, vec![])
+                .map(|f| f.to_string()),
             ["quit"] | ["exit"] => break,
             [] => continue,
             _ => Ok("unknown command".to_string()),

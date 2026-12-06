@@ -435,12 +435,18 @@ impl Variable {
                 target.set(source.get())
             }
             (Variable::Array(target), Variable::Array(source)) => target.set(source.get()),
-            (Variable::Binary(target), Variable::Binary(source)) => target.set(source.get_bytes_value()),
-            (Variable::Boolean(target), Variable::Boolean(source)) => target.set(Value::from(source.values().to_vec())),
+            (Variable::Binary(target), Variable::Binary(source)) => {
+                target.set(source.get_bytes_value())
+            }
+            (Variable::Boolean(target), Variable::Boolean(source)) => {
+                target.set(Value::from(source.values().to_vec()))
+            }
             (Variable::Text(target), Variable::Text(source)) if target.kind() == source.kind() => {
                 target.set(Value::Str(source.value().to_string()))
             }
-            (Variable::Number(target), Variable::Number(source)) if target.kind() == source.kind() => {
+            (Variable::Number(target), Variable::Number(source))
+                if target.kind() == source.kind() =>
+            {
                 target.set(source.list_value())
             }
             (target, source) => Err(Error::typ(format!(
@@ -580,7 +586,11 @@ impl Variable {
             Variable::Array(array) => array.at(index).map(Variable::get),
             Variable::Binary(v) => v.item(index),
             Variable::Boolean(v) => v.values().get(index).map(|b| Value::Bool(*b)),
-            Variable::Text(v) => v.value().chars().nth(index).map(|c| Value::Str(c.to_string())),
+            Variable::Text(v) => v
+                .value()
+                .chars()
+                .nth(index)
+                .map(|c| Value::Str(c.to_string())),
             Variable::Number(v) => v.item(index),
             Variable::Dynamic(_) => None,
         }
@@ -599,7 +609,10 @@ impl Variable {
     pub fn append(&mut self, value: impl Into<Value>) -> Result<()> {
         match self.resolved_mut() {
             Variable::Array(array) => array.append(value),
-            other => Err(Error::typ(format!("{} has no attribute 'append'", other.type_name()))),
+            other => Err(Error::typ(format!(
+                "{} has no attribute 'append'",
+                other.type_name()
+            ))),
         }
     }
 
@@ -643,7 +656,9 @@ impl PartialEq<Value> for Variable {
         match (self.resolved(), other) {
             (Variable::Binary(b), Value::Bytes(bytes)) => return b.bytes() == bytes.as_slice(),
             (Variable::Number(n), Value::List(_)) => return &n.list_value() == other,
-            (Variable::Boolean(b), Value::List(_)) => return &Value::from(b.values().to_vec()) == other,
+            (Variable::Boolean(b), Value::List(_)) => {
+                return &Value::from(b.values().to_vec()) == other
+            }
             _ => {}
         }
 
@@ -659,6 +674,7 @@ impl PartialEq<Value> for Variable {
 macro_rules! impl_var_eq {
     ($($t:ty),*) => {
         $(impl PartialEq<$t> for Variable {
+            #[allow(clippy::cmp_owned)]
             fn eq(&self, other: &$t) -> bool {
                 *self == Value::from(other.clone())
             }
@@ -669,7 +685,11 @@ macro_rules! impl_var_eq {
 impl_var_eq!(i8, i16, i32, i64, i128, u8, u16, u32, u64, usize, bool, f32, f64, &str, String);
 
 /// Encode an item header for a format code and data length.
-pub(crate) fn encode_item_header(format_code: u8, length: usize, type_name: &str) -> Result<Vec<u8>> {
+pub(crate) fn encode_item_header(
+    format_code: u8,
+    length: usize,
+    type_name: &str,
+) -> Result<Vec<u8>> {
     if length > 0xFF_FFFF {
         return Err(Error::value(format!(
             "Encoding {type_name} not possible, data length too big {length}"
@@ -679,7 +699,12 @@ pub(crate) fn encode_item_header(format_code: u8, length: usize, type_name: &str
     let format = format_code << 2;
     #[allow(clippy::cast_possible_truncation)]
     Ok(if length > 0xFFFF {
-        vec![format | 3, (length >> 16) as u8, (length >> 8) as u8, length as u8]
+        vec![
+            format | 3,
+            (length >> 16) as u8,
+            (length >> 8) as u8,
+            length as u8,
+        ]
     } else if length > 0xFF {
         vec![format | 2, (length >> 8) as u8, length as u8]
     } else {
@@ -697,13 +722,17 @@ pub(crate) fn decode_item_header(
     type_name: &str,
 ) -> Result<(usize, u8, usize)> {
     if data.is_empty() {
-        return Err(Error::value(format!("Decoding for {type_name} without any text")));
+        return Err(Error::value(format!(
+            "Decoding for {type_name} without any text"
+        )));
     }
 
     let mut pos = start;
-    let format_byte = *data
-        .get(pos)
-        .ok_or_else(|| Error::index(format!("Decoding position {pos} out of range for {type_name}")))?;
+    let format_byte = *data.get(pos).ok_or_else(|| {
+        Error::index(format!(
+            "Decoding position {pos} out of range for {type_name}"
+        ))
+    })?;
 
     let format_code = (format_byte & 0b1111_1100) >> 2;
     let length_bytes = format_byte & 0b0000_0011;
@@ -712,9 +741,11 @@ pub(crate) fn decode_item_header(
 
     let mut length = 0usize;
     for _ in 0..length_bytes {
-        let byte = *data
-            .get(pos)
-            .ok_or_else(|| Error::index(format!("Decoding position {pos} out of range for {type_name}")))?;
+        let byte = *data.get(pos).ok_or_else(|| {
+            Error::index(format!(
+                "Decoding position {pos} out of range for {type_name}"
+            ))
+        })?;
         length = (length << 8) + usize::from(byte);
         pos += 1;
     }
@@ -753,7 +784,10 @@ pub(crate) fn py_int(value: &Value) -> Result<i128> {
             py_int(&Value::Str(s))
         }
         Value::Var(var) => py_int(&var.get()),
-        other => Err(Error::typ(format!("int() argument must be a number, not '{}'", other.type_name()))),
+        other => Err(Error::typ(format!(
+            "int() argument must be a number, not '{}'",
+            other.type_name()
+        ))),
     }
 }
 

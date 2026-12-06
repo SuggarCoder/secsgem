@@ -32,7 +32,9 @@ impl TextKind {
                 .enumerate()
                 .map(|(pos, ch)| {
                     u8::try_from(u32::from(ch)).map_err(|_| {
-                        Error::Value(format!("'latin-1' codec can't encode character {ch:?} in position {pos}"))
+                        Error::Value(format!(
+                            "'latin-1' codec can't encode character {ch:?} in position {pos}"
+                        ))
                     })
                 })
                 .collect(),
@@ -119,9 +121,13 @@ impl Text {
     /// Check if the variable supports a value.
     pub fn supports_value(&self, value: &Value) -> bool {
         match value {
-            Value::List(items) => !self.too_long(items.len()) && items.iter().all(Self::check_single_item),
+            Value::List(items) => {
+                !self.too_long(items.len()) && items.iter().all(Self::check_single_item)
+            }
             Value::Bytes(bytes) => !self.too_long(bytes.len()),
-            Value::Bool(_) | Value::Int(_) | Value::Float(_) => !self.too_long(number_to_string(value).chars().count()),
+            Value::Bool(_) | Value::Int(_) | Value::Float(_) => {
+                !self.too_long(number_to_string(value).chars().count())
+            }
             Value::Str(s) => !self.too_long(s.chars().count()) && self.kind.encode_str(s).is_ok(),
             _ => false,
         }
@@ -131,14 +137,20 @@ impl Text {
     pub fn set(&mut self, value: impl Into<Value>) -> Result<()> {
         let value = value.into();
         let text = match &value {
-            Value::None => return Err(Error::value(format!("{} can't be None", self.kind.var_type().name()))),
+            Value::None => {
+                return Err(Error::value(format!(
+                    "{} can't be None",
+                    self.kind.var_type().name()
+                )))
+            }
             Value::Bytes(bytes) => self.kind.decode_bytes(bytes),
             Value::List(items) => {
                 let bytes = items
                     .iter()
                     .map(|item| match item {
                         Value::Bool(b) => Ok(u8::from(*b)),
-                        Value::Int(i) => u8::try_from(*i).map_err(|_| Error::value("bytes must be in range(0, 256)")),
+                        Value::Int(i) => u8::try_from(*i)
+                            .map_err(|_| Error::value("bytes must be in range(0, 256)")),
                         other => Err(Error::typ(format!(
                             "'{}' object cannot be interpreted as an integer",
                             other.type_name()
@@ -163,7 +175,10 @@ impl Text {
 
         let len = text.chars().count();
         if self.too_long(len) {
-            return Err(Error::value(format!("Value longer than {} chars ({len} chars)", self.count)));
+            return Err(Error::value(format!(
+                "Value longer than {} chars ({len} chars)",
+                self.count
+            )));
         }
 
         self.value = text;
@@ -178,7 +193,11 @@ impl Text {
     /// Encode the variable.
     pub fn encode(&self) -> Result<Vec<u8>> {
         let encoded = self.kind.encode_str(&self.value)?;
-        let mut result = encode_item_header(self.kind.var_type().format_code(), encoded.len(), self.var_type().name())?;
+        let mut result = encode_item_header(
+            self.kind.var_type().format_code(),
+            encoded.len(),
+            self.var_type().name(),
+        )?;
         result.extend_from_slice(&encoded);
         Ok(result)
     }
@@ -186,7 +205,8 @@ impl Text {
     /// Decode data into the variable.
     pub fn decode(&mut self, data: &[u8], start: usize) -> Result<usize> {
         let name = self.var_type().name();
-        let (pos, _, length) = decode_item_header(data, start, Some(self.kind.var_type().format_code()), name)?;
+        let (pos, _, length) =
+            decode_item_header(data, start, Some(self.kind.var_type().format_code()), name)?;
 
         let end = (pos + length).min(data.len());
         let text = if length > 0 {
