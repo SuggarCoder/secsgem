@@ -56,8 +56,30 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
+  interop:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # the Python secsgem library is taken from the repository history
+          fetch-depth: 0
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Interoperability test with Python secsgem
+        run: interop/run.sh
+
   release:
-    needs: [test, lint]
+    needs: [test, lint, interop]
     if: startsWith(github.ref, 'refs/tags/v')
 
     runs-on: ubuntu-latest

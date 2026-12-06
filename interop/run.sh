@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Interoperability test between this Rust port and the original Python secsgem library.
+#
+#   1. Python host (interop/oven_host.py)  ->  Rust equipment (examples/oven_equipment.rs)
+#   2. Rust host (examples/oven_host.rs)   ->  Python equipment (interop/oven_equipment.py)
+#
+# The Python library is taken from the last Python commit of this repository (PYTHON_REF), so the
+# checkout needs the git history (actions/checkout with fetch-depth: 0).
+#
+# Requirements: cargo, git, python3 (>= 3.8) with venv. Usage: interop/run.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHON_REF="${PYTHON_REF:-59a5242}"
+WORK="${INTEROP_WORK:-$ROOT/target/interop}"
+PYTHON="${PYTHON:-python3}"
+PORT1="${PORT1:-15101}"
+PORT2="${PORT2:-15102}"
+
+mkdir -p "$WORK"
+cd "$ROOT"
+
+echo "== building Rust examples"
+cargo build --quiet --example oven_equipment --example oven_host
+BIN="$ROOT/target/debug/examples"
+
+echo "== preparing Python secsgem ($PYTHON_REF)"
+rm -rf "$WORK/python"
+mkdir -p "$WORK/python"
+git archive "$PYTHON_REF" secsgem | tar -x -C "$WORK/python"
+if [ ! -x "$WORK/venv/bin/python" ]; then
+    "$PYTHON" -m venv "$WORK/venv"
+    "$WORK/venv/bin/pip" install --quiet python-dateutil pyserial pyyaml jsonschema
+fi
+export PYTHONPATH="$WORK/python"
+PY="$WORK/venv/bin/python"
+
+rm -rf "$WORK/recipes"
+mkdir -p "$WORK/recipes"
+printf 'T=180;t=3600' > "$WORK/recipes/BAKE_180"
+
+failed=0
+
+echo "== 1. Python host -> Rust equipment"
+"$BIN/oven_equipment" --port "$PORT1" --programs "$WORK/recipes" --seconds 90 \
+    > "$WORK/rust_equipment.log" 2>&1 &
+equipment=$!
+if timeout 90 "$PY" interop/oven_host.py --port "$PORT1"; then
+    echo "-- passed"
+else
+    echo "-- FAILED (Rust equipment log: $WORK/rust_equipment.log)"
+    failed=1
+fi
+kill "$equipment" 2>/dev/null || true
+wait "$equipment" 2>/dev/null || true
+
+echo "== 2. Rust host -> Python equipment"
+(cd interop && exec "$PY" oven_equipment.py --port "$PORT2" --seconds 90) \
+    > "$WORK/python_equipment.log" 2>&1 &
+equipment=$!
+if timeout 90 "$BIN/oven_host" --port "$PORT2"; then
+    echo "-- passed"
+else
+    echo "-- FAILED (Python equipment log: $WORK/python_equipment.log)"
+    failed=1
+fi
+kill "$equipment" 2>/dev/null || true
+wait "$equipment" 2>/dev/null || true
+
+if [ "$failed" -ne 0 ]; then
+    echo "== interoperability test FAILED"
+    exit 1
+fi
+echo "== interoperability test passed"
