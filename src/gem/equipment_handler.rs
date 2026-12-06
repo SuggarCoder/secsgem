@@ -10,8 +10,9 @@ use super::{
     CommunicationState, ControlState, ControlStateMachine, GemHandler, InitialControlState,
     OnlineControlState,
 };
+use crate::common::helpers::call_guarded;
 use crate::common::{Message, Settings};
-use crate::secs::data_items::{ACKC5, ALCD, ALED, DRACK, ERACK, HCACK, LRACK};
+use crate::secs::data_items::{ACKC5, ALCD, ALED, CPACK, DRACK, ERACK, HCACK, LRACK};
 use crate::secs::{DataFormat, Id, StreamFunction, Value, VarType, Variable};
 use crate::{vdict, Error, Result};
 
@@ -29,7 +30,53 @@ pub type EquipmentConstantUpdateCallback =
     Arc<dyn Fn(&GemEquipmentHandler, &Id, &EquipmentConstant, &Value) + Send + Sync>;
 /// Callback for a remote command, receiving the parameters (name, value).
 pub type RemoteCommandCallback =
-    Arc<dyn Fn(&GemEquipmentHandler, &[(String, Value)]) + Send + Sync>;
+    Arc<dyn Fn(&GemEquipmentHandler, &[(String, Value)]) -> RemoteCommandReply + Send + Sync>;
+
+/// Result of a remote command callback, sent to the host as S2F42.
+///
+/// A callback can return an `HCACK` value directly (`HCACK::ACK`, ...), it is converted into a
+/// reply without parameter errors:
+///
+/// ```
+/// use secsgem::gem::RemoteCommandReply;
+/// use secsgem::secs::data_items::{CPACK, HCACK};
+///
+/// let reply: RemoteCommandReply = HCACK::ACK.into();
+/// assert_eq!(reply.hcack, HCACK::ACK);
+///
+/// let reply = RemoteCommandReply::new(HCACK::PARAMETER_INVALID)
+///     .with_parameter_error("TEMPERATURE", CPACK::CPVAL_ILLEGAL_VALUE);
+/// assert_eq!(reply.parameters.len(), 1);
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteCommandReply {
+    /// host command acknowledge code (`HCACK`)
+    pub hcack: i64,
+    /// parameters with errors and their acknowledge codes (`CPNAME`, `CPACK`)
+    pub parameters: Vec<(String, i64)>,
+}
+
+impl RemoteCommandReply {
+    /// Create a reply without parameter errors.
+    pub fn new(hcack: i64) -> Self {
+        Self {
+            hcack,
+            parameters: Vec::new(),
+        }
+    }
+
+    /// Add an error for a parameter.
+    pub fn with_parameter_error(mut self, name: impl Into<String>, cpack: i64) -> Self {
+        self.parameters.push((name.into(), cpack));
+        self
+    }
+}
+
+impl From<i64> for RemoteCommandReply {
+    fn from(hcack: i64) -> Self {
+        Self::new(hcack)
+    }
+}
 
 /// Data managed by the equipment handler.
 ///
@@ -408,15 +455,29 @@ impl GemEquipmentHandler {
     }
 
     /// Register the callback for a remote command.
-    pub fn register_remote_command_callback(
+    ///
+    /// The callback is called when the host sends the command (S2F41). It runs the command and
+    /// returns the `HCACK` (or a [`RemoteCommandReply`] with parameter errors), which is sent to
+    /// the host as S2F42 after the callback returned. The callback runs on the message handler
+    /// thread, so it can block until the command was confirmed; other messages from the host
+    /// are handled after it returns.
+    ///
+    /// If the callback returns `HCACK::ACK`, the command's "finished" collection event is
+    /// triggered after S2F42 was sent. With `HCACK::ACK_FINISH_LATER` the application triggers
+    /// it with [`trigger_collection_events`](Self::trigger_collection_events) once done.
+    pub fn register_remote_command_callback<R: Into<RemoteCommandReply>>(
         &self,
         rcmd: impl Into<String>,
-        callback: impl Fn(&GemEquipmentHandler, &[(String, Value)]) + Send + Sync + 'static,
+        callback: impl Fn(&GemEquipmentHandler, &[(String, Value)]) -> R + Send + Sync + 'static,
     ) {
-        self.rcmd_callbacks
-            .lock()
-            .expect("callback lock")
-            .insert(rcmd.into(), Arc::new(callback));
+        self.rcmd_callbacks.lock().expect("callback lock").insert(
+            rcmd.into(),
+            Arc::new(
+                move |handler: &GemEquipmentHandler, params: &[(String, Value)]| {
+                    callback(handler, params).into()
+                },
+            ),
+        );
     }
 
     /// Unregister the callback for a remote command.
@@ -1209,12 +1270,20 @@ impl GemEquipmentHandler {
     // ---------------------------------------------------------------- remote control
 
     fn hcack_response(&self, hcack: i64) -> Result<Option<StreamFunction>> {
-        self.stream_function_with(
-            2,
-            42,
-            vdict! {"HCACK" => hcack, "PARAMS" => Vec::<Value>::new()},
-        )
-        .map(Some)
+        self.remote_command_response(&RemoteCommandReply::new(hcack))
+    }
+
+    fn remote_command_response(
+        &self,
+        reply: &RemoteCommandReply,
+    ) -> Result<Option<StreamFunction>> {
+        let params: Vec<Value> = reply
+            .parameters
+            .iter()
+            .map(|(name, cpack)| vdict! {"CPNAME" => name.as_str(), "CPACK" => *cpack})
+            .collect();
+        self.stream_function_with(2, 42, vdict! {"HCACK" => reply.hcack, "PARAMS" => params})
+            .map(Some)
     }
 
     fn on_s02f41(&self, message: &Message) -> Result<Option<StreamFunction>> {
@@ -1234,19 +1303,15 @@ impl GemEquipmentHandler {
             .expect("callback lock")
             .get(&rcmd_name)
             .cloned();
-        let callback: RemoteCommandCallback = match callback {
-            Some(callback) => callback,
-            None if rcmd == RemoteCommandId::Start.into()
-                || rcmd == RemoteCommandId::Stop.into() =>
-            {
-                Arc::new(move |_: &GemEquipmentHandler, _: &[(String, Value)]| {
-                    log::warn!("remote command {rcmd_name} not implemented, this is required for GEM compliance");
-                })
-            }
-            None => {
+        let Some(callback) = callback else {
+            if rcmd == RemoteCommandId::Start.into() || rcmd == RemoteCommandId::Stop.into() {
+                log::warn!(
+                    "remote command {rcmd_name} not implemented, this is required for GEM compliance"
+                );
+            } else {
                 log::warn!("callback for remote command {rcmd_name} not available");
-                return self.hcack_response(HCACK::INVALID_COMMAND);
             }
+            return self.hcack_response(HCACK::INVALID_COMMAND);
         };
 
         let mut params = Vec::new();
@@ -1259,19 +1324,24 @@ impl GemEquipmentHandler {
                     .unwrap_or_else(|| name.to_string());
                 if !remote_command.params.contains(&name) {
                     log::warn!("parameter {name} for remote command {rcmd} not available");
-                    return self.hcack_response(HCACK::PARAMETER_INVALID);
+                    let reply = RemoteCommandReply::new(HCACK::PARAMETER_INVALID)
+                        .with_parameter_error(name, CPACK::PARAMETER_UNKNOWN);
+                    return self.remote_command_response(&reply);
                 }
                 params.push((name, var_field(param, "CPVAL")));
             }
         }
 
-        if let Some(response) = self.hcack_response(HCACK::ACK_FINISH_LATER)? {
+        let reply = call_guarded("remote command", || callback(self, &params))
+            .unwrap_or_else(|| RemoteCommandReply::new(HCACK::CANT_PERFORM_NOW));
+
+        if let Some(response) = self.remote_command_response(&reply)? {
             self.send_response(&response, message.header.system());
         }
 
-        callback(self, &params);
-
-        self.trigger_collection_events(vec![remote_command.ce_finished]);
+        if reply.hcack == HCACK::ACK {
+            self.trigger_collection_events(vec![remote_command.ce_finished]);
+        }
         Ok(None)
     }
 }

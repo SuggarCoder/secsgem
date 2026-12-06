@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use super::{CommunicationState, CommunicationStateMachine};
+use crate::common::worker::Worker;
 use crate::common::{EventData, Message, Settings};
 use crate::secs::{SecsHandler, StreamFunction, Value};
 use crate::{vdict, vlist, Result};
@@ -71,9 +72,19 @@ impl GemHandler {
         });
 
         let weak = handler.weak.clone();
+        // handle messages on a separate thread, so slow callbacks don't block the protocol
+        // dispatcher (which also delivers responses and handles linktest/control messages)
+        let worker = Worker::new(
+            handler.settings().generate_thread_name("message_handler"),
+            move |message: Message| {
+                if let Some(handler) = weak.upgrade() {
+                    handler.on_message_received(&message);
+                }
+            },
+        );
         handler.events().register("message_received", move |data| {
-            if let (Some(handler), Some(message)) = (weak.upgrade(), data.message()) {
-                handler.on_message_received(message);
+            if let Some(message) = data.message() {
+                worker.push(message.clone());
             }
         });
 

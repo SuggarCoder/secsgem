@@ -12,10 +12,10 @@ use secsgem::common::{Message, Protocol};
 use secsgem::gem::{
     Alarm, CollectionEvent, CollectionEventId, CollectionEventLink, CollectionEventReport,
     CommunicationState, ControlState, DataValue, EquipmentConstant, EquipmentConstantId,
-    GemEquipmentHandler, InitialControlState, OnlineControlState, RemoteCommand, StatusVariable,
-    StatusVariableId,
+    GemEquipmentHandler, InitialControlState, OnlineControlState, RemoteCommand,
+    RemoteCommandReply, StatusVariable, StatusVariableId,
 };
-use secsgem::secs::data_items::{ACKC5, ACKC7, ALCD, ALED, HCACK};
+use secsgem::secs::data_items::{ACKC5, ACKC7, ALCD, ALED, CPACK, HCACK};
 use secsgem::secs::{Id, StreamFunction, Value, VarType, Variable};
 use secsgem::{vdict, vlist};
 
@@ -123,6 +123,10 @@ impl Fixture {
         let s1f14 = self.function(1, 14, vdict! {"COMMACK" => 0, "MDLN" => vlist![]});
         self.protocol
             .simulate_function(&s1f14, packet.header.system());
+        common::assert_eventually(
+            || self.client.communication_state().current(),
+            CommunicationState::Communicating,
+        );
     }
 
     fn decode(&self, message: &Message) -> StreamFunction {
@@ -728,23 +732,23 @@ fn passive_constructor() {
 fn passive_enable_disable() {
     let f = Fixture::passive();
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::NotCommunicating
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::NotCommunicating,
     );
 
     f.client.disable();
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::Disabled
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::Disabled,
     );
 
     f.client.enable();
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::NotCommunicating
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::NotCommunicating,
     );
 }
 
@@ -754,9 +758,9 @@ fn passive_connection() {
 
     f.protocol.simulate_connect();
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::WaitCra
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::WaitCra,
     );
 }
 
@@ -766,9 +770,9 @@ fn passive_receiving_s01f13() {
 
     f.protocol.simulate_connect();
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::WaitCra
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::WaitCra,
     );
 
     let message = f.protocol.expect_function(13).expect("S1F13");
@@ -777,18 +781,18 @@ fn passive_receiving_s01f13() {
     assert_eq!(message.header.stream(), 1);
     assert_eq!(message.header.function(), 13);
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::WaitCra
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::WaitCra,
     );
 
     let s1f14 = f.function(1, 14, vdict! {"COMMACK" => 0, "MDLN" => vlist![]});
     f.protocol
         .simulate_function(&s1f14, message.header.system());
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::Communicating
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::Communicating,
     );
 }
 
@@ -798,9 +802,9 @@ fn passive_sending_s01f13() {
 
     f.protocol.simulate_connect();
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::WaitCra
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::WaitCra,
     );
 
     let s01f13_received = f.protocol.expect_function(13).expect("S1F13");
@@ -809,18 +813,18 @@ fn passive_sending_s01f13() {
     assert_eq!(s01f13_received.header.stream(), 1);
     assert_eq!(s01f13_received.header.function(), 13);
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::WaitCra
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::WaitCra,
     );
 
     let system = f.protocol.get_next_system_counter();
     let s1f13 = f.function(1, 13, vlist![]);
     f.protocol.simulate_function(&s1f13, system);
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::Communicating
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::Communicating,
     );
 
     let packet = f.protocol.expect_system(system).expect("S1F14");
@@ -829,18 +833,18 @@ fn passive_sending_s01f13() {
     assert_eq!(packet.header.stream(), 1);
     assert_eq!(packet.header.function(), 14);
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::Communicating
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::Communicating,
     );
 
     let s1f14 = f.function(1, 14, vdict! {"COMMACK" => 0, "MDLN" => vlist![]});
     f.protocol
         .simulate_function(&s1f14, s01f13_received.header.system());
 
-    assert_eq!(
-        f.client.communication_state().current(),
-        CommunicationState::Communicating
+    common::assert_eventually(
+        || f.client.communication_state().current(),
+        CommunicationState::Communicating,
     );
 }
 
@@ -2276,6 +2280,7 @@ fn remote_command() {
     f.client
         .register_remote_command_callback("TEST_RCMD", move |_, params| {
             recorded.lock().unwrap().push(params.to_vec());
+            HCACK::ACK
         });
 
     let function = f.request(
@@ -2284,7 +2289,7 @@ fn remote_command() {
         vdict! {"RCMD" => "TEST_RCMD", "PARAMS" => vlist![vdict!{"CPNAME" => "TEST_PARAMETER", "CPVAL" => ""}]},
     );
 
-    assert_eq!(fld(&function, "HCACK"), HCACK::ACK_FINISH_LATER);
+    assert_eq!(fld(&function, "HCACK"), HCACK::ACK);
 
     let packet = f.ack_event();
 
@@ -2340,6 +2345,7 @@ fn remote_command_unknown_parameter() {
     f.client
         .register_remote_command_callback("TEST_RCMD", move |_, _| {
             *recorded.lock().unwrap() += 1;
+            HCACK::ACK
         });
 
     let function = f.request(
@@ -2349,8 +2355,121 @@ fn remote_command_unknown_parameter() {
     );
 
     assert_eq!(fld(&function, "HCACK"), HCACK::PARAMETER_INVALID);
+    let params = function.field("PARAMS").unwrap();
+    assert_eq!(params.len(), 1);
+    assert_eq!(
+        params.at(0).unwrap().field("CPNAME").unwrap().get(),
+        "INVALID_PARAMETER"
+    );
+    assert_eq!(
+        params.at(0).unwrap().field("CPACK").unwrap().get(),
+        CPACK::PARAMETER_UNKNOWN
+    );
 
     assert_eq!(*calls.lock().unwrap(), 0);
+}
+
+#[test]
+fn remote_command_reply_from_callback() {
+    let f = Fixture::control_state();
+    f.setup_remote_commands();
+    f.establish_communication();
+
+    f.register_clock_report_for(5001);
+
+    f.client
+        .register_remote_command_callback("TEST_RCMD", |_, params| {
+            RemoteCommandReply::new(HCACK::PARAMETER_INVALID)
+                .with_parameter_error(params[0].0.clone(), CPACK::CPVAL_ILLEGAL_VALUE)
+        });
+
+    let function = f.request(
+        2,
+        41,
+        vdict! {"RCMD" => "TEST_RCMD", "PARAMS" => vlist![vdict!{"CPNAME" => "TEST_PARAMETER", "CPVAL" => "999"}]},
+    );
+
+    assert_eq!(fld(&function, "HCACK"), HCACK::PARAMETER_INVALID);
+    let params = function.field("PARAMS").unwrap();
+    assert_eq!(params.len(), 1);
+    assert_eq!(
+        params.at(0).unwrap().field("CPNAME").unwrap().get(),
+        "TEST_PARAMETER"
+    );
+    assert_eq!(
+        params.at(0).unwrap().field("CPACK").unwrap().get(),
+        CPACK::CPVAL_ILLEGAL_VALUE
+    );
+
+    // command was not executed, so the finished event must not be sent
+    assert!(f
+        .protocol
+        .sent
+        .expect(|m| m.header.stream() == 6, Duration::from_millis(200))
+        .is_none());
+}
+
+#[test]
+fn remote_command_finish_later() {
+    let f = Fixture::control_state();
+    f.setup_remote_commands();
+    f.establish_communication();
+
+    f.register_clock_report_for(5001);
+
+    f.client
+        .register_remote_command_callback("TEST_RCMD", |_, _| HCACK::ACK_FINISH_LATER);
+
+    let function = f.request(2, 41, vdict! {"RCMD" => "TEST_RCMD", "PARAMS" => vlist![]});
+    assert_eq!(fld(&function, "HCACK"), HCACK::ACK_FINISH_LATER);
+
+    // the application triggers the finished event itself
+    assert!(f
+        .protocol
+        .sent
+        .expect(|m| m.header.stream() == 6, Duration::from_millis(200))
+        .is_none());
+
+    f.client.trigger_collection_events(vec![Id::from(5001)]);
+    let packet = f.ack_event();
+    assert_eq!(fld(&f.decode(&packet), "CEID"), 5001);
+}
+
+#[test]
+fn remote_command_reply_sent_after_callback() {
+    let f = Fixture::control_state();
+    f.setup_remote_commands();
+    f.establish_communication();
+
+    let (started_tx, started_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+    let release_rx = Mutex::new(release_rx);
+    let started_tx = Mutex::new(started_tx);
+    f.client
+        .register_remote_command_callback("TEST_RCMD", move |_, _| {
+            started_tx.lock().unwrap().send(()).unwrap();
+            release_rx.lock().unwrap().recv().unwrap();
+            HCACK::ACK
+        });
+
+    let system = f.protocol.get_next_system_counter();
+    f.protocol.simulate_function(
+        &f.function(2, 41, vdict! {"RCMD" => "TEST_RCMD", "PARAMS" => vlist![]}),
+        system,
+    );
+
+    started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    // no reply while the command is executing
+    assert!(f
+        .protocol
+        .sent
+        .expect(|m| m.header.system() == system, Duration::from_millis(200))
+        .is_none());
+    release_tx.send(()).unwrap();
+
+    let packet = f.protocol.expect_system(system).expect("S2F42");
+    assert_eq!(packet.header.function(), 42);
+    assert_eq!(fld(&f.decode(&packet), "HCACK"), HCACK::ACK);
 }
 
 fn remote_command_builtin(rcmd: &str, ceid: CollectionEventId) {
@@ -2360,9 +2479,16 @@ fn remote_command_builtin(rcmd: &str, ceid: CollectionEventId) {
 
     f.register_clock_report_for(Id::from(ceid));
 
+    // without callback the command is denied
+    let function = f.request(2, 41, vdict! {"RCMD" => rcmd, "PARAMS" => vlist![]});
+    assert_eq!(fld(&function, "HCACK"), HCACK::INVALID_COMMAND);
+
+    f.client
+        .register_remote_command_callback(rcmd, |_, _| HCACK::ACK);
+
     let function = f.request(2, 41, vdict! {"RCMD" => rcmd, "PARAMS" => vlist![]});
 
-    assert_eq!(fld(&function, "HCACK"), HCACK::ACK_FINISH_LATER);
+    assert_eq!(fld(&function, "HCACK"), HCACK::ACK);
 
     let packet = f.ack_event();
 

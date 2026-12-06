@@ -15,6 +15,7 @@ pub mod state_machine;
 pub mod tcp_connection;
 pub mod timeouts;
 pub mod timer;
+pub(crate) mod worker;
 
 pub use block_send_info::{BlockSendInfo, BlockSendResult};
 pub use byte_queue::ByteQueue;

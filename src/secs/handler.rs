@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
 
 use crate::common::helpers::call_guarded;
+use crate::common::worker::Worker;
 use crate::common::{EventProducer, Message, Protocol, Settings};
 use crate::secs::data_items::DataItems;
 use crate::secs::{StreamFunction, Value};
@@ -39,11 +40,21 @@ impl fmt::Debug for SecsHandler {
 impl SecsHandler {
     /// Create a handler, creating the protocol from the settings.
     pub fn new(settings: Arc<dyn Settings>) -> Arc<Self> {
-        let handler = Self::detached(settings);
+        let handler = Self::detached(settings.clone());
         let weak = handler.weak.clone();
+        // handle messages on a separate thread, so slow callbacks don't block the protocol
+        // dispatcher (which also delivers responses and handles linktest/control messages)
+        let worker = Worker::new(
+            settings.generate_thread_name("message_handler"),
+            move |message: Message| {
+                if let Some(handler) = weak.upgrade() {
+                    handler.handle_stream_function(&message);
+                }
+            },
+        );
         handler.events().register("message_received", move |data| {
-            if let (Some(handler), Some(message)) = (weak.upgrade(), data.message()) {
-                handler.handle_stream_function(message);
+            if let Some(message) = data.message() {
+                worker.push(message.clone());
             }
         });
         handler

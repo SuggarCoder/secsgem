@@ -552,7 +552,7 @@ fn unhandeled_function_callback() {
     t.protocol
         .simulate_function(&t.create(1, 2, vlist![]), system_id);
 
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    common::assert_eventually(|| calls.load(Ordering::SeqCst), 1);
     assert_eq!(t.protocol.sent.len(), 0);
 }
 

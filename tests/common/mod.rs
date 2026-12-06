@@ -303,3 +303,20 @@ impl Connection for MockHsmsConnection {
         &self.events
     }
 }
+
+/// Wait until `value()` returns `expected` (messages are handled on a background thread).
+#[allow(dead_code)]
+#[track_caller]
+pub fn assert_eventually<T: PartialEq + std::fmt::Debug>(value: impl Fn() -> T, expected: T) {
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        let current = value();
+        if current == expected {
+            return;
+        }
+        if Instant::now() >= deadline {
+            assert_eq!(current, expected);
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}

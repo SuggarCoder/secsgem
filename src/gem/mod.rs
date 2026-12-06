@@ -18,7 +18,8 @@ pub use entities::{
 };
 pub use equipment_handler::{
     DataValueCallback, EquipmentConstantRequestCallback, EquipmentConstantUpdateCallback,
-    EquipmentData, GemEquipmentHandler, RemoteCommandCallback, StatusVariableCallback,
+    EquipmentData, GemEquipmentHandler, RemoteCommandCallback, RemoteCommandReply,
+    StatusVariableCallback,
 };
 pub use handler::{CommackCallback, GemHandler};
 pub use host_handler::{AlarmCallback, GemHostHandler, TerminalCallback};

@@ -92,6 +92,7 @@ use std::sync::Arc;
 use secsgem::common::DeviceType;
 use secsgem::gem::{GemEquipmentHandler, StatusVariable};
 use secsgem::hsms::{HsmsConnectMode, HsmsSettings};
+use secsgem::secs::data_items::HCACK;
 use secsgem::secs::VarType;
 
 let settings = HsmsSettings::new()
@@ -101,7 +102,11 @@ let settings = HsmsSettings::new()
 let equipment = GemEquipmentHandler::new(Arc::new(settings));
 equipment.add_status_variable(StatusVariable::new(10, "Temperature", "degC", VarType::U4, true));
 equipment.set_status_variable_callback(|_, _svid, sv| sv.value_type.with(42));
-equipment.register_remote_command_callback("START", |_, params| println!("START {params:?}"));
+// the command runs in the callback, its result is sent to the host as S2F42
+equipment.register_remote_command_callback("START", |_, params| {
+    println!("START {params:?}");
+    HCACK::ACK
+});
 equipment.enable();
 ```
 

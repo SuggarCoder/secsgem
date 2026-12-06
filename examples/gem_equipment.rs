@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use secsgem::common::DeviceType;
 use secsgem::gem::{Alarm, EquipmentConstant, GemEquipmentHandler, StatusVariable};
 use secsgem::hsms::{HsmsConnectMode, HsmsSettings};
-use secsgem::secs::data_items::ALCD;
+use secsgem::secs::data_items::{ALCD, HCACK};
 use secsgem::secs::{Id, Value, VarType};
 
 fn main() {
@@ -111,8 +111,15 @@ fn main() {
             }
         });
     }
-    equipment.register_remote_command_callback("START", |_, _| println!("START received"));
-    equipment.register_remote_command_callback("STOP", |_, _| println!("STOP received"));
+    // the callback runs the command and returns the HCACK sent to the host in S2F42
+    equipment.register_remote_command_callback("START", |_, _| {
+        println!("START received");
+        HCACK::ACK
+    });
+    equipment.register_remote_command_callback("STOP", |_, _| {
+        println!("STOP received");
+        HCACK::ACK
+    });
 
     equipment.enable();
 
