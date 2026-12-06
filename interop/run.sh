@@ -37,9 +37,12 @@ echo "== preparing Python secsgem ($PYTHON_REF)"
 rm -rf "$WORK/python"
 mkdir -p "$WORK/python"
 git archive "$PYTHON_REF" secsgem | tar -x -C "$WORK/python"
-if [ ! -x "$WORK/venv/bin/python" ]; then
+# the venv may be stale (e.g. restored from a build cache), check that it works
+if ! "$WORK/venv/bin/python" -c "import dateutil, serial, yaml, jsonschema" 2>/dev/null; then
+    rm -rf "$WORK/venv"
     "$PYTHON" -m venv "$WORK/venv"
-    "$WORK/venv/bin/pip" install --quiet python-dateutil pyserial pyyaml jsonschema
+    "$WORK/venv/bin/pip" install --quiet --disable-pip-version-check \
+        python-dateutil pyserial pyyaml jsonschema
 fi
 export PYTHONPATH="$WORK/python"
 PY="$WORK/venv/bin/python"
