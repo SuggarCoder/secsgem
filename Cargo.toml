@@ -1,0 +1,31 @@
+[package]
+name = "secsgem"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.80"
+description = "SECS/GEM implementation (HSMS, SECS-I, SECS-II, GEM)"
+readme = "README.md"
+authors = ["Benjamin Parzella <bparzella@gmail.com>"]
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/bparzella/secsgem"
+repository = "https://github.com/bparzella/secsgem"
+keywords = ["hsms", "secs", "gem", "semiconductor"]
+categories = ["network-programming"]
+build = "build.rs"
+
+[features]
+default = ["serial"]
+# SECS-I over RS-232 support
+serial = ["dep:serialport"]
+
+[dependencies]
+log = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serialport = { version = "4", default-features = false, optional = true }
+
+[build-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+
+[dev-dependencies]
+env_logger = "0.11"
