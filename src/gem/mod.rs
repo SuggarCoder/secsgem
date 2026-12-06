@@ -6,6 +6,7 @@ mod entities;
 mod equipment_handler;
 mod handler;
 mod host_handler;
+mod persistence;
 mod process_programs;
 mod spool;
 

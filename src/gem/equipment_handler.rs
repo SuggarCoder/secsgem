@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use super::entities::*;
+use super::persistence::PersistentState;
 use super::process_programs::{ppbody_value, ProcessProgramStore};
 use super::spool::{SpoolEntry, SpoolQueue};
 use super::{
@@ -232,6 +233,7 @@ pub struct GemEquipmentHandler {
     process_programs: Mutex<Option<Arc<dyn ProcessProgramStore>>>,
     time_set_callback: Mutex<Option<TimeSetCallback>>,
     clock_offset: Mutex<chrono::TimeDelta>,
+    state_file: Mutex<Option<std::path::PathBuf>>,
 }
 
 impl fmt::Debug for GemEquipmentHandler {
@@ -322,6 +324,7 @@ impl GemEquipmentHandler {
             process_programs: Mutex::new(None),
             time_set_callback: Mutex::new(None),
             clock_offset: Mutex::new(chrono::TimeDelta::zero()),
+            state_file: Mutex::new(None),
         });
 
         let weak = handler.weak.clone();
@@ -807,6 +810,7 @@ impl GemEquipmentHandler {
                 }
             }
         }
+        self.persist_state();
     }
 
     fn on_s02f13(&self, message: &Message) -> Result<Option<StreamFunction>> {
@@ -1077,6 +1081,7 @@ impl GemEquipmentHandler {
         }
         drop(data);
 
+        self.persist_state();
         self.stream_function_with(2, 34, drack).map(Some)
     }
 
@@ -1134,6 +1139,7 @@ impl GemEquipmentHandler {
         }
         drop(data);
 
+        self.persist_state();
         self.stream_function_with(2, 36, lrack).map(Some)
     }
 
@@ -1159,6 +1165,7 @@ impl GemEquipmentHandler {
             }
         }
 
+        self.persist_state();
         self.stream_function_with(2, 38, erack).map(Some)
     }
 
@@ -1259,6 +1266,7 @@ impl GemEquipmentHandler {
             }
         };
 
+        self.persist_state();
         self.stream_function_with(5, 4, result).map(Some)
     }
 
@@ -1799,5 +1807,134 @@ impl GemEquipmentHandler {
             .map(Value::Str)
             .collect();
         self.stream_function_with(7, 20, ppids).map(Some)
+    }
+}
+
+// ---------------------------------------------------------------- persistence
+
+impl GemEquipmentHandler {
+    /// Keep the configuration made by the host in a file, so it is restored after a restart.
+    ///
+    /// Saved are report definitions (S2F33), collection event links (S2F35) and their enable
+    /// state (S2F37), alarm enable states (S5F3) and equipment constant values (S2F15). The file
+    /// is written whenever the host changes the configuration.
+    ///
+    /// Call this after adding the status variables, data values, collection events, alarms and
+    /// equipment constants: entries of the file referring to unknown ids are skipped. Returns
+    /// `true` if an existing file was loaded.
+    pub fn enable_persistence(&self, path: impl AsRef<std::path::Path>) -> Result<bool> {
+        let path = path.as_ref().to_path_buf();
+        let loaded = match PersistentState::load(&path)? {
+            Some(state) => {
+                self.apply_state(state);
+                true
+            }
+            None => false,
+        };
+        *self.state_file.lock().expect("state file lock") = Some(path);
+        self.save_state()?;
+        Ok(loaded)
+    }
+
+    /// Write the state file now (see [`enable_persistence`](Self::enable_persistence)).
+    pub fn save_state(&self) -> Result<()> {
+        let Some(path) = self.state_file.lock().expect("state file lock").clone() else {
+            return Ok(());
+        };
+        self.collect_state()
+            .save(&path)
+            .map_err(|err| Error::value(format!("failed to write {}: {err}", path.display())))
+    }
+
+    fn persist_state(&self) {
+        if let Err(err) = self.save_state() {
+            log::error!("{err}");
+        }
+    }
+
+    fn collect_state(&self) -> PersistentState {
+        let data = self.data();
+        PersistentState {
+            reports: data
+                .registered_reports
+                .values()
+                .map(|report| (report.rptid.clone(), report.vars.clone()))
+                .collect(),
+            links: data
+                .registered_collection_events
+                .values()
+                .map(|link| {
+                    (
+                        link.collection_event.ceid.clone(),
+                        link.reports.clone(),
+                        link.enabled,
+                    )
+                })
+                .collect(),
+            alarms: data
+                .alarms
+                .values()
+                .map(|alarm| (alarm.alid.clone(), alarm.enabled))
+                .collect(),
+            equipment_constants: data
+                .equipment_constants
+                .values()
+                .map(|constant| (constant.ecid.clone(), constant.value.clone()))
+                .collect(),
+        }
+    }
+
+    fn apply_state(&self, state: PersistentState) {
+        let mut constants = Vec::new();
+        {
+            let mut data = self.data();
+            for (rptid, vids) in state.reports {
+                let unknown = vids.iter().find(|vid| {
+                    !data.status_variables.contains_key(vid) && !data.data_values.contains_key(vid)
+                });
+                match unknown {
+                    Some(vid) => log::warn!("not restoring report {rptid}: unknown variable {vid}"),
+                    None => data
+                        .registered_reports
+                        .insert(rptid.clone(), CollectionEventReport::new(rptid, vids)),
+                }
+            }
+            for (ceid, rptids, enabled) in state.links {
+                let Some(collection_event) = data.collection_events.get(&ceid).cloned() else {
+                    log::warn!("not restoring link of unknown collection event {ceid}");
+                    continue;
+                };
+                if let Some(rptid) = rptids
+                    .iter()
+                    .find(|rptid| !data.registered_reports.contains_key(rptid))
+                {
+                    log::warn!(
+                        "not restoring link of collection event {ceid}: unknown report {rptid}"
+                    );
+                    continue;
+                }
+                let mut link = CollectionEventLink::new(collection_event, rptids);
+                link.enabled = enabled;
+                data.registered_collection_events.insert(ceid, link);
+            }
+            for (alid, enabled) in state.alarms {
+                match data.alarms.get_mut(&alid) {
+                    Some(alarm) => alarm.enabled = enabled,
+                    None => log::warn!("not restoring unknown alarm {alid}"),
+                }
+            }
+            for (ecid, value) in state.equipment_constants {
+                match data.equipment_constants.get(&ecid) {
+                    Some(constant) => constants.push((constant.clone(), value)),
+                    None => log::warn!("not restoring unknown equipment constant {ecid}"),
+                }
+            }
+        }
+        // outside the data lock, the update callback may access the handler
+        for (constant, value) in constants {
+            if constant.value != value {
+                self.set_ec_value(&constant, value);
+            }
+        }
     }
 }

@@ -21,6 +21,7 @@ serial = ["dep:serialport"]
 [dependencies]
 log = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde_json = "1"
 serialport = { version = "4", default-features = false, optional = true }
 
 [build-dependencies]

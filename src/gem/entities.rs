@@ -37,6 +37,11 @@ impl<T> IdMap<T> {
         self.entries.iter().find(|(k, _)| k == id).map(|(_, v)| v)
     }
 
+    /// Check if an entry exists.
+    pub fn contains_key(&self, id: &Id) -> bool {
+        self.entries.iter().any(|(k, _)| k == id)
+    }
+
     /// Get a mutable entry.
     pub fn get_mut(&mut self, id: &Id) -> Option<&mut T> {
         self.entries

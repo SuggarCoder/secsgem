@@ -2960,3 +2960,128 @@ fn process_program_send_and_delete() {
     assert_eq!(f.request_header_only(7, 19).len(), 0);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+// ---------------------------------------------------------------- persistence
+
+fn temp_state(name: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!(
+        "secsgem-test-state-{}-{name}.json",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+#[test]
+fn host_configuration_restored_after_restart() {
+    let path = temp_state("restart");
+    {
+        let f = Fixture::control_state();
+        f.setup_status_variables(false);
+        f.setup_alarms();
+        f.setup_equipment_constants(false);
+        for ceid in 61..=63 {
+            f.client
+                .add_collection_event(CollectionEvent::new(ceid, "event", vec![]));
+        }
+        assert!(!f.client.enable_persistence(&path).unwrap());
+        f.establish_communication();
+
+        // host configuration
+        assert_eq!(f.send_ce_define_report(1000, vlist![10, "SV2"]).get(), 0);
+        assert_eq!(f.send_ce_link_report(62, vlist![1000]).get(), 0);
+        assert_eq!(f.send_ce_link_report(63, vlist![1000]).get(), 0);
+        assert_eq!(f.send_ce_enable_report(true, vlist![62]).get(), 0);
+        f.send_alarm_enable(true, 25);
+        assert_eq!(
+            f.send_ec_update(vlist![vdict! {"ECID" => 20, "ECV" => 123}])
+                .get(),
+            0
+        );
+        f.client.disable();
+    }
+
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"rptid\""), "{text}");
+
+    let f = Fixture::control_state();
+    f.setup_status_variables(false);
+    f.setup_alarms();
+    f.setup_equipment_constants(false);
+    for ceid in 61..=63 {
+        f.client
+            .add_collection_event(CollectionEvent::new(ceid, "event", vec![]));
+    }
+    assert!(f.client.enable_persistence(&path).unwrap());
+
+    {
+        let data = f.client.data();
+        let report = data.registered_reports.get(&Id::from(1000)).unwrap();
+        assert_eq!(report.vars, vec![Id::from(10), Id::from("SV2")]);
+        assert!(
+            data.registered_collection_events
+                .get(&Id::from(62))
+                .unwrap()
+                .enabled
+        );
+        assert!(
+            !data
+                .registered_collection_events
+                .get(&Id::from(63))
+                .unwrap()
+                .enabled
+        );
+        assert!(data.alarms.get(&Id::from(25)).unwrap().enabled);
+        assert!(!data.alarms.get(&Id::from(26)).is_some_and(|a| a.enabled));
+        assert_eq!(
+            data.equipment_constants.get(&Id::from(20)).unwrap().value,
+            123
+        );
+    }
+
+    // events are reported without the host configuring them again
+    f.establish_communication();
+    f.trigger(&[62]);
+    let event = f.decode(&f.ack_event());
+    assert_eq!(fld(&event, "CEID"), 62);
+    let reports = event.field("RPT").unwrap();
+    assert_eq!(reports.len(), 1);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn persistence_skips_unknown_entries() {
+    let path = temp_state("unknown");
+    {
+        let f = Fixture::control_state();
+        f.setup_status_variables(false);
+        f.setup_alarms();
+        f.client.enable_persistence(&path).unwrap();
+        f.establish_communication();
+        f.setup_ordered_events();
+        f.send_alarm_enable(true, 25);
+        f.client.disable();
+    }
+
+    // restart without the alarms and the collection events
+    let f = Fixture::control_state();
+    f.setup_status_variables(false);
+    assert!(f.client.enable_persistence(&path).unwrap());
+    let data = f.client.data();
+    assert!(data.registered_reports.get(&Id::from(1000)).is_some());
+    assert!(data
+        .registered_collection_events
+        .get(&Id::from(61))
+        .is_none());
+    drop(data);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn persistence_rejects_invalid_file() {
+    let path = temp_state("invalid");
+    std::fs::write(&path, "not json").unwrap();
+    let f = Fixture::control_state();
+    assert!(f.client.enable_persistence(&path).is_err());
+    std::fs::remove_file(&path).unwrap();
+}
