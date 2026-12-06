@@ -102,7 +102,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install qemu
-        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
 
       - name: Build
         run: cargo build --release --target riscv64gc-unknown-linux-musl --examples
@@ -110,8 +110,8 @@ jobs:
       - name: Interoperability test in qemu
         run: interop/run.sh
         env:
-          OVEN_EQUIPMENT: qemu-riscv64-static target/riscv64gc-unknown-linux-musl/release/examples/oven_equipment
-          OVEN_HOST: qemu-riscv64-static target/riscv64gc-unknown-linux-musl/release/examples/oven_host
+          OVEN_EQUIPMENT: qemu-riscv64 target/riscv64gc-unknown-linux-musl/release/examples/oven_equipment
+          OVEN_HOST: qemu-riscv64 target/riscv64gc-unknown-linux-musl/release/examples/oven_host
 
       - uses: actions/upload-artifact@v4
         with:
