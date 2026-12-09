@@ -252,6 +252,7 @@ impl HsmsProtocol {
 
         self.dispatcher.stop();
         self.core.fail_pending_sends();
+        self.core.fail_pending_responses();
         self.core.receive_buffer().clear();
 
         self.core.events().fire("disconnected", EventData::new());

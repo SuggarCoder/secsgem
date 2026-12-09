@@ -470,6 +470,30 @@ fn active_packet_sending_timeout() {
 }
 
 #[test]
+fn active_waiting_for_response_aborted_on_disconnect() {
+    // T3 is long: without aborting the wait, the call would block for 45 s
+    let f = Fixture::with_timeouts(HsmsConnectMode::Active, Timeouts::default().t3(45.0));
+    let packet = f.connect_active_and_wait_select();
+    f.simulate(HsmsHeader::select_rsp(packet.header.system));
+
+    let client = f.client.clone();
+    let function = f.function(1, 1);
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(client.send_and_waitfor_response(&function));
+    });
+
+    // the request is on the wire, then the connection drops before the reply arrives
+    f.expect_block(|b| b.header.stream == 1 && b.header.function == 1);
+    f.connection.simulate_disconnect();
+
+    let result = rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("send_and_waitfor_response still waiting after disconnect");
+    assert!(result.is_none());
+}
+
+#[test]
 fn active_select_req_sending_timeout() {
     let f = Fixture::with_timeouts(HsmsConnectMode::Active, Timeouts::default().t6(0.1));
     f.connection.simulate_connect();

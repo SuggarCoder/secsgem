@@ -182,6 +182,16 @@ impl ProtocolCore {
         }
     }
 
+    /// Abort all waits for a response: dropping the senders makes every pending
+    /// [`ProtocolCore::wait_response`] return `None` at once instead of after T3.
+    /// Called when the connection is lost (a reply can never arrive on a closed connection).
+    pub fn fail_pending_responses(&self) {
+        self.response_queues
+            .lock()
+            .expect("response queue lock")
+            .clear();
+    }
+
     /// Fire the `message_received` event.
     pub fn fire_message_received(&self, message: Message) {
         self.events

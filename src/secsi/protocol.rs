@@ -100,6 +100,7 @@ impl SecsIProtocol {
     }
 
     fn on_disconnected(&self) {
+        self.core.fail_pending_responses();
         self.core.events().fire("disconnected", EventData::new());
         self.dispatcher.stop();
         self.core.fail_pending_sends();
